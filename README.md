@@ -1,4 +1,4 @@
-# Lean 4 formalisation of parts of Paper I - A Frozen Gaussian Comparison for High-Dimensional Training Dynamics
+# Lean 4 formalisation of Gaussian Comparison Papers
 
 Lean 4 (`leanprover/lean4:v4.37.0-rc1`) + Mathlib (master). Build from this directory:
 
@@ -8,6 +8,15 @@ lake exe cache get   # once: prebuilt Mathlib
 lake build
 lake env lean scratch/Axioms.lean   # every theorem uses only propext, Classical.choice, Quot.sound
 ```
+
+### Papers
+* [Paper I - A Frozen Gaussian Comparison for High-Dimensional Training Dynamics](#paper-I)
+* [Paper II - A Matrix Gordon Inequality for Non-Convex Min-Max Problems via Nested Gibbs Measure](#paper-II)
+
+--- 
+
+<a id="paper-I"></a>
+## Formalization of parts of Paper I - A Frozen Gaussian Comparison for High-Dimensional Training Dynamics
 
 Nothing here uses `sorry` or adds axioms: every Lean theorem is fully proved, as it is stated in Lean. That does not mean
 that every claim of the paper is formalised. Some Lean theorems are weaker than the paper's statement, or have extra
@@ -19,7 +28,7 @@ result. The frozen-model rows (`Frozen/`, `Estimates/`) are for **fixed row inpu
 "joint" or "annealed": their expectations and variances are over `X` and `ψ` only. Some rows are steps that later rows
 build on, so a hypothesis in one row may be proved in another.
 
-## What is formalised
+### What is formalised
 
 | Paper I | Lean (file : theorem) | Coverage |
 |---|---|---|
@@ -215,20 +224,20 @@ build on, so a hypothesis in one row may be proved in another.
 | **Existence of the `W₂` limit** (the part of completeness of `(P₂, W₂)` that `thm:longtime`(ii) uses), on a proper normed space: the transport cost is lower semicontinuous under weak convergence; weak limits do not increase `W₂²` (near-optimal couplings are tight, Prokhorov, marginals pass to the limit); laws at bounded `W₂`-distance from `δ₀` are tight (Markov). Hence if `W₂(L_n, L_m) ≤ c_n + c_m` with `c` antitone, `c_0 < ∞`, `c_n → 0` and `∫‖x‖² dL_0 < ∞`, there is a law `L_∞` with `W₂(L_n, L_∞) ≤ c_n`. With this, `thm:longtime`(ii)–(iii) for `W₂` holds without assuming the limit | `W2/Complete`: `truncCost`, `cost_eq_iSup`, `cost_le_of_tendsto`, `tight_of_tendsto`, `W2sq_le_of_tendsto`, `W2sq_eq_sq`, `moment_le_W2sq`, `tight_of_W2`, `exists_W2_limit`, `longtime_W2_full` | full, using Mathlib's Prokhorov theorem. The input `W₂(L̂_T, L_T) → 0` is proved for gradient descent in `MSR/LongTimeGD` (`pair_w2`) |
 | **`thm:longtime`(iii), the test-function clause**: `\|∫g dν − ∫g dμ\| ≤ K W₂(ν, μ)` for bounded `K`-Lipschitz `g`; `W₂²(μ, δ₀) = ∫‖x‖²`, so second moments are `W₂`-continuous; hence `W₂(ν_n, μ) → 0` in probability (all laws of finite second moment) gives `∫ζ dν_n → ∫ζ dμ` in probability for every continuous `ζ` with `\|ζ\| ≤ C(1+‖x‖²)`, and deterministically likewise. For `thm:longtime`: `∫ζ dL̂_∞ → ∫ζ dL_∞` and `∫ζ dL̂_T → ∫ζ dL_T` in probability, and `∫ζ dL_T → ∫ζ dL_∞`; with the deterministic version applied for each `ω` to `W₂(L̂_T, L̂_∞) ≤ c_T`, these give both iterated limits | `W2/Test`: `cost1_le`, `lip_W2`, `W2sq_dirac`, `integral_sq_eq`, `integrable_sq`, `moment_close`, `convP_of_W2`, `tendsto_integral_of_W2`, `tendsto_meas_of_real`, `longtime_zeta` | full, given the inputs of `longtime_W2_full` and finite second moments of the empirical laws (automatic for finitely many atoms) |
 
-## What is not formalised
+### What is not formalised
 
 This section lists only gaps, in the order of the paper. If a paper result is missing from this section, the audit of
 this README against the paper (1 December 2026) found no gap in it beyond the restrictions that apply throughout. "Fixed row inputs" means that expectations, variances and probabilities are
 over the Gaussian variables (`X` and `ψ`) for given `(ξ, ς)`. The paper's are over the row inputs as well ("annealed").
 
-### Not formalised at all
+#### Not formalised at all
 
 - The remarks `prop:necessity`, `rem:mechanism`, `rem:mask-general`, `rem:sgd-time`, `rem:regimes-lt`, `rem:select`,
   `rem:robust`, `rem:capacitance` and `rem:mde`, and the unnumbered remarks, except for what the table lists. Of
   `rem:dmft-gd`, only the effective recursion is formalised (`MSR/GDLimit`). Several of
   them are heuristic. The numerical experiments and the comparisons with the literature are not formalised either.
 
-### Restrictions that apply throughout
+#### Restrictions that apply throughout
 
 - **Sizes.** `n = αp` exactly, so `α` is rational. The paper's reading for irrational `α`, `n/p = α + O(1/p)`, is not
   covered. The main exception is `lem:gedge` (`n(p)/p → α`).
@@ -236,7 +245,7 @@ over the Gaussian variables (`X` and `ψ`) for given `(ξ, ς)`. The paper's are
   bounds. In particular, `cor:rowlaw` is stated for row functions whose `h₁`, `h₂` are bounded in terms of
   `Q.φ₁`, `Q.φ₂`, which may be taken larger.
 
-### General theory
+#### General theory
 
 | Paper | What is missing |
 |---|---|
@@ -248,7 +257,7 @@ over the Gaussian variables (`X` and `ψ`) for given `(ξ, ς)`. The paper's are
 | `thm:obs-w2` | For (i) and the growth class in (ii), joint with the inputs, finite fourth moments of the inputs are assumed (true for Gaussian ones), and `W₂` uses the equivalent sup-norm metric |
 | `cor:chaos` | No missing conclusion. With the inputs included, the input spaces are finite-dimensional inner-product spaces |
 
-### Convex dynamics (BEN, regularised and merely convex problems, ridge)
+#### Convex dynamics (BEN, regularised and merely convex problems, ridge)
 
 | Paper | What is missing |
 |---|---|
@@ -261,7 +270,7 @@ over the Gaussian variables (`X` and `ψ`) for given `(ξ, ς)`. The paper's are
 | `thm:convex` | Losses `ℓ(z; y)` that are not functions of `z − y`: margin losses, so also the logistic example and discrete labels. They need a new row problem. Sources and the teacher shift, so also the inputs `ς_j`. Class (b) for non-Gaussian labels or observables that are not real-valued; no example of a class (b) observable is worked out |
 | `prop:svd`, `prop:mp` | No remaining gap beyond `n = αp`: `prop:svd`, the explicit MP density & support (`mpMeasure`, `isMP_mpMeasure`, `mpMeasure_support`), Marchenko–Pastur convergence in probability and almost surely (`marchenko_pastur_all`, `marchenko_pastur_ae` in `Ridge/MPAS`), and all four `prop:mp` identities (`mp_responses_all`, `mp_grams_all`, `ridge_mp_all`) are all proved for all `α > 0` |
 
-### Non-convex dynamics (gradient descent and SGD)
+#### Non-convex dynamics (gradient descent and SGD)
 
 Everything here asks for one derivative more than the paper: `ℓ, r ∈ C⁵` with fifth derivatives of polynomial growth,
 instead of `C⁴`. The MSR action contains `ℓ'` and `r'`, and `Data.hgf` asks for `∇f ∈ C³`. The constants use only the
@@ -277,13 +286,13 @@ second to fourth derivatives.
 | `rem:gd-ct` | Laws on path space, bounds uniform in time, the continuous-time DMFT equations for the limit, and consistency between different sets of times. Proved: finitely many fixed times |
 | `thm:longtime`, `prop:Scrit` | No missing conclusion for gradient descent beyond the `C⁵` assumption and `n = αp`. (S) is a hypothesis of `thm:longtime`, as in the paper, and `prop:Scrit` proves it from its criterion |
 
-### Gordon form
+#### Gordon form
 
 | Paper | What is missing |
 |---|---|
 | `prop:gordon` | Formalised in full (`Gaussian/GordonAux`, `GordonRow`, `GordonProp`, `GordonMain`, `GordonValue`: `gordon_step1`–`gordon_step3`, `gordon_step4_v0`, `gordon_step4_diff`, **`prop_gordon`**) along `n = αp → ∞`, assuming `E‖∇f(0; ξ)‖⁶ < ∞` and `E‖∇²f(0; ξ)‖² < ∞` (note: the final `= V(1) + O_p(√n)` comparison with the primary value follows from `thm:main` + `lem:var`) |
 
-## The frozen-path model (`Frozen/`)
+### The frozen-path model (`Frozen/`)
 
 The development has two layers. `Data` is the objective, and `Core` adds a family of critical points `X` and a bound
 `κb` on `‖H⁻¹‖` (`Frozen/Core`). The identities, their integrated forms and the Poincaré inequalities are proved for
@@ -331,7 +340,7 @@ line. It uses one structural fact (`dHX_vS_eq`): along the frozen path
 `Frozen/Instance` builds this model from the paper's data (`Data`: the signs `σ` of (A2), `f`, `𝒮₀`, `μ`), on
 `EuclideanSpace ℝ ((Fin n × Fin k) ⊕ (Fin p × Fin k))`, and checks that its `Ω_θ` is the paper's objective.
 
-## `lem:crossing` and `lem:firstorder`: how the Lean statements relate to the paper
+### `lem:crossing` and `lem:firstorder`: how the Lean statements relate to the paper
 
 `Frozen Q K` bundles one realisation at fixed `s`: `x`, `G = H⁻¹`, `Π`, `∇Φ`, `∇²Φ`, `∇³f`, `∇⁴f`,
 `D_χ` and `D_Δ`. `Consts` holds `(μ, c₃, c₄, π₀, φ₁, φ₂, α)` with `n = αp`, `n ≥ 1`. The constants `K1`–`K18`
@@ -359,7 +368,7 @@ are explicit and depend only on these and `k`. The Lean statements differ from t
   `prop:O2` (`Frozen/O2`); `RHS_rec`/`RHS2_rec` (`Frozen/Main`) match its abstract terms with the
   `Frozen Q K` record of one realisation.
 
-## How the pieces fit together
+### How the pieces fit together
 
 `frozen_comparison` (`Frozen/MainThm`) is the assembly of `sec:proof-main`. The entries of `Γ_L`, `Γ_R` are
 quadratic observables `Φ(x) = ½xᵀBx` with `B = n⁻¹(I⊗(E_ab+E_ba) ⊕ 0)` and its `R` analogue, so
@@ -372,3 +381,9 @@ For each entry, `prop_O1` + `prop_O2` give `β'(s)`, and `bound_O1` + `bound_O2`
 `g4` with `g4_of_coords`. `frozen_value` (`Frozen/Value`) feeds the first display into `prop_V`:
 pointwise `RHSV − n c⋆` is the bilinear term plus the `𝓡` term (`RHSV_eq`), and `value_increment` concludes. `value_increment` gives the value bound from a bound on its remainder, and
 `fp_unique` gives `cor:fp-unique`.
+
+
+<a id="paper-II"></a>
+## Formalization of parts of Paper II - A Matrix Gordon Inequality for Non-Convex Min-Max Problems via Nested Gibbs Measure
+
+Not yet started
