@@ -1,0 +1,13 @@
+name = "FrozenCGMT"
+defaultTargets = ["FrozenCGMT"]
+
+[[require]]
+name = "mathlib"
+scope = "leanprover-community"
+rev = "master"
+
+[[lean_lib]]
+name = "FrozenCGMT"
+# Mathlib requires the module system; without this, Lake re-reports its warning once per import
+# path, which grows exponentially with the import depth and overflows Lake's stack.
+allowNonModules = true
