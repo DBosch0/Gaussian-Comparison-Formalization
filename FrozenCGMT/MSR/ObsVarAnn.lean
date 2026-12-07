@@ -270,7 +270,7 @@ lemma obs_L2_crude {Q : Consts ι κ} (H : P.QHyps Q) (w : (ι → ΞL) × (κ �
   linarith
 
 /-- Helper: `BO2 ∈ L²(μW)` with `∫ BO2² ≤ DCO2`. -/
-private lemma obs_BO2_integrable [Nonempty ι] [Nonempty κ] {Q : Consts ι κ} (H : P.QHyps Q)
+lemma obs_BO2_integrable [Nonempty ι] [Nonempty κ] {Q : Consts ι κ} (H : P.QHyps Q)
     (o : Frozen.Obs Sp) (Cζ : ℝ) (q : ℕ)
     (mNL : Integrable (fun ξ => g0sq P.FL ξ ^ (8 * (q + 1))) P.PL)
     (mNR : Integrable (fun ς => g0sq P.FR ς ^ (8 * (q + 1))) P.PR) :

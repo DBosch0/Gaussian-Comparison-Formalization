@@ -1,8 +1,17 @@
-import FrozenCGMT.Annealed.VarW
-namespace FrozenCGMT.Annealed
-variable {ι κ K : Type*} [Fintype ι] [Fintype κ] [Fintype K] [DecidableEq ι] [DecidableEq κ] [DecidableEq K] {N : ℕ}
-local notation "Sp" => EuclideanSpace ℝ ((ι ⊕ κ) × K)
-variable (m : Frozen.Model (EuclideanSpace ℝ ((ι ⊕ κ) × K)) N)
-example (θ : Frozen.Par N) : Sp := m.X θ
-#check m
-end FrozenCGMT.Annealed
+import FrozenCGMT.BEN.CommonT
+import FrozenCGMT.BEN.Continuous
+import FrozenCGMT.BEN.RegShift
+open MeasureTheory RealInnerProductSpace FrozenCGMT.Bridge FrozenCGMT.Legendre
+namespace FrozenCGMT.BENRow
+variable {Kg : ℕ}
+#check @phi
+#check @Phi
+#check @orthonormal
+#check @intervalIntegral.integral_finset_sum
+#check @intervalIntegral.integral_smul_const
+#check @integral_empJRR
+#check @jointLaw_snd
+#check @IsGF
+#check @gradF0_le
+#check @PopSol.seqFam
+end FrozenCGMT.BENRow

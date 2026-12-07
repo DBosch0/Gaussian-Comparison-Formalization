@@ -147,21 +147,16 @@ end RowSolC1
 
 /-! ### 2. `Var_w(E_g ζ(x_0)) ≤ V₀ / n` via Gaussian Poincaré in `w` -/
 
-section VarWGauss
+section MwGen
 
 variable {ι κ K τ EL ER : Type*} [Fintype ι] [Fintype κ] [Fintype K] [Fintype τ]
   [DecidableEq ι] [DecidableEq κ] [DecidableEq K]
-  [NormedAddCommGroup EL] [NormedSpace ℝ EL] [MeasurableSpace EL] [BorelSpace EL]
-  [SecondCountableTopology EL] [CompleteSpace EL]
-  [NormedAddCommGroup ER] [NormedSpace ℝ ER] [MeasurableSpace ER] [BorelSpace ER]
-  [SecondCountableTopology ER] [CompleteSpace ER]
+  [TopologicalSpace EL] [MeasurableSpace EL] [OpensMeasurableSpace EL] [SecondCountableTopology EL]
+  [TopologicalSpace ER] [MeasurableSpace ER] [OpensMeasurableSpace ER] [SecondCountableTopology ER]
   {S : Cols K} (P : PopProb S τ EL ER) (V : KP S)
 
-local notation "Sp" => EuclideanSpace ℝ ((ι ⊕ κ) × K)
-local notation "EK" => EuclideanSpace ℝ K
 local notation "nR" => (Fintype.card ι : ℝ)
 local notation "pR" => (Fintype.card κ : ℝ)
-local notation "θs" => Frozen.Core.thS
 
 /-- Dimension-free bound on `∫ w, P.Mw V q w ∂μW`. -/
 noncomputable def PopProb.MwAnn (Q : Consts ι κ) (q : ℕ) : ℝ :=
@@ -169,10 +164,6 @@ noncomputable def PopProb.MwAnn (Q : Consts ι κ) (q : ℕ) : ℝ :=
     ((∫ ξ, g0sq P.FL ξ ^ (4 * (q + 1)) ∂P.PL) +
       Q.α⁻¹ ^ (4 * (q + 1)) * ∫ ς, g0sq P.FR ς ^ (4 * (q + 1)) ∂P.PR)
 
-/-- Dimension-free variance constant `V₀` for `Var_w(E_g ζ(x_0)) ≤ V₀ / n`. -/
-noncomputable def PopProb.V0Gauss (Q : Consts ι κ) (CL CR Cζ : ℝ) (q : ℕ) : ℝ :=
-  Real.pi ^ 2 / 4 * (rowVar P.PL + rowVar P.PR) *
-    (max (P.FL.κr (-V.χR) * CL) (P.FR.κr (-(P.α • V.χL)) * CR)) ^ 2 * Cζ ^ 2 * P.MwAnn V Q q
 
 /-- `∫ w, P.Mw V q w ∂μW ≤ P.MwAnn V Q q`. -/
 lemma PopProb.integral_Mw_le [Nonempty ι] [Nonempty κ] {Q : Consts ι κ} (H : P.QHyps Q) (q : ℕ)
@@ -249,6 +240,29 @@ lemma PopProb.integral_Mw_le [Nonempty ι] [Nonempty κ] {Q : Consts ι κ} (H :
     integral_const, probReal_univ, one_smul, integral_const_mul,
     integral_add h1 (h2.const_mul (Q.α⁻¹ ^ N)), integral_const_mul (Q.α⁻¹ ^ N), i1, i2]
   rfl
+
+end MwGen
+
+section VarWGauss
+
+variable {ι κ K τ EL ER : Type*} [Fintype ι] [Fintype κ] [Fintype K] [Fintype τ]
+  [DecidableEq ι] [DecidableEq κ] [DecidableEq K]
+  [NormedAddCommGroup EL] [NormedSpace ℝ EL] [MeasurableSpace EL] [BorelSpace EL]
+  [SecondCountableTopology EL] [CompleteSpace EL]
+  [NormedAddCommGroup ER] [NormedSpace ℝ ER] [MeasurableSpace ER] [BorelSpace ER]
+  [SecondCountableTopology ER] [CompleteSpace ER]
+  {S : Cols K} (P : PopProb S τ EL ER) (V : KP S)
+
+local notation "Sp" => EuclideanSpace ℝ ((ι ⊕ κ) × K)
+local notation "EK" => EuclideanSpace ℝ K
+local notation "nR" => (Fintype.card ι : ℝ)
+local notation "pR" => (Fintype.card κ : ℝ)
+local notation "θs" => Frozen.Core.thS
+
+/-- Dimension-free variance constant `V₀` for `Var_w(E_g ζ(x_0)) ≤ V₀ / n`. -/
+noncomputable def PopProb.V0Gauss (Q : Consts ι κ) (CL CR Cζ : ℝ) (q : ℕ) : ℝ :=
+  Real.pi ^ 2 / 4 * (rowVar P.PL + rowVar P.PR) *
+    (max (P.FL.κr (-V.χR) * CL) (P.FR.κr (-(P.α • V.χL)) * CR)) ^ 2 * Cζ ^ 2 * P.MwAnn V Q q
 
 /-- At `s = 0`, `w ↦ X_0(w, g)` is decoupled across rows and `C¹`, with `rowNormSq` bound on `o.Φ ∘ X_0(·, g)`. -/
 lemma PopProb.rowNormSq_dF0 [Nonempty ι] [Nonempty κ] {Q : Consts ι κ} (H : P.QHyps Q)

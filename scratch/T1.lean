@@ -1,10 +1,12 @@
-import FrozenCGMT.Frozen.Sum4
-open MeasureTheory
-lemma memLp_four' {Ω : Type*} [MeasurableSpace Ω] {μ : Measure Ω} {f : Ω → ℝ} (hf : AEStronglyMeasurable f μ)
-    (h : Integrable (fun x => f x ^ 4) μ) : MemLp f 4 μ := by
-  rw [← memLp_norm_rpow_iff hf (q := 4) (by norm_num) (by norm_num),
-    ENNReal.div_self (by norm_num) (by norm_num), memLp_one_iff_integrable]
-  refine h.congr (ae_of_all _ fun x => ?_)
-  simp only [ENNReal.toReal_ofNat, Real.norm_eq_abs]
-  rw [show (4:ℝ) = ((4:ℕ):ℝ) by norm_num, Real.rpow_natCast]
-  exact ((even_two_mul 2).pow_abs (f x)).symm
+import FrozenCGMT.BEN.SrcW2
+open MeasureTheory WithLp
+local notation "EB" => EuclideanSpace ℝ (Fin 2 ⊕ Fin 2)
+#synth MeasurableSpace (WithLp 2 (ℝ × EB))
+#synth BorelSpace (WithLp 2 (ℝ × EB))
+#synth InnerProductSpace ℝ (WithLp 2 (ℝ × EB))
+#synth SecondCountableTopology (WithLp 2 (ℝ × EB))
+#check @WithLp.measurable_ofLp
+#check @WithLp.prod_continuous_ofLp
+#check @PiLp.norm_apply_le
+#check @WithLp.prod_norm_sq_eq_of_L2
+example (x : WithLp 2 (ℝ × EB)) : |(ofLp x).1| ≤ ‖x‖ := by exact?
