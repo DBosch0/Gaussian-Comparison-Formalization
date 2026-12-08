@@ -800,7 +800,8 @@ open FrozenCGMT.Est in
 #print axioms FrozenCGMT.MSR.CData.norm_le_Hop
 #print axioms FrozenCGMT.MSR.CData.norm_X_le
 #print axioms FrozenCGMT.MSR.RowN.fderiv3_gr
-#print axioms FrozenCGMT.MSR.RowN.Ok.lin
+#print axioms FrozenCGMT.MSR.RowN.Ok.gp
+#print axioms FrozenCGMT.MSR.RowN.Ok.sw
 #print axioms FrozenCGMT.MSR.RowN.bound3
 #print axioms FrozenCGMT.MSR.MProb.cdata
 #print axioms FrozenCGMT.MSR.MProb.stat_iff
@@ -1962,3 +1963,19 @@ open FrozenCGMT.Est in
 #print axioms FrozenCGMT.MSR.PopProb.chaosJ_weak'
 #print axioms FrozenCGMT.MSR.PopProb.chaosJ_aecont'
 #print axioms FrozenCGMT.MSR.PopProb.chaosJ_subquad'
+-- pass 80–82: thm:convex with vector labels and class (b) for parametric losses
+#print axioms FrozenCGMT.BENRow.convexGenY_a
+#print axioms FrozenCGMT.BENRow.convexVec_a
+#print axioms FrozenCGMT.BENRow.convexGen_b
+#print axioms FrozenCGMT.BENRow.rowC1_gen
+-- lem:crossing: rates and trace-norm bounds
+open FrozenCGMT.Est in
+#print axioms Frozen.lem_crossing_rate
+open FrozenCGMT.Est in
+#print axioms Frozen.tnorm_AR
+open FrozenCGMT.Est in
+#print axioms Frozen.abs_trace_GR
+#print axioms FrozenCGMT.Est.Rmat_rank_le
+#print axioms FrozenCGMT.Est.abs_trace_mul_le_tnorm
+#print axioms FrozenCGMT.Est.tnorm_le_rank
+#print axioms FrozenCGMT.Est.abs_trace_M_AR_le

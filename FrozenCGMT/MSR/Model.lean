@@ -7,7 +7,8 @@
 * `KP S`: **the causal class `𝒦`** (`def:causal`), with symmetric responses and `Q ⪰ 0`.
 * `MProb`: row functions (`RowN`), one for each row, with uniform bounds on the derivatives of `φ`.
 * `MProb.data`: the coefficients of the frozen path. `MProb.cdata`: **they are causal**, so `lem:causal` holds:
-  there is exactly one stationary point (`MProb.stat_iff`), and `MProb.core` is a `Frozen.Core`.
+  there is exactly one stationary point with vanishing duals (`MProb.stat_iff`), and `MProb.core` is a
+  `Frozen.Core`.
 * `MProb.coords`, `MProb.bhyps`, `MProb.g4`: the hypotheses of `mask_comparison`, except for the moment bound.
 -/
 import FrozenCGMT.MSR.Row
@@ -458,19 +459,22 @@ theorem cdata : CData (P.S.glay ι κ) P.data where
   sM := P.sM
   sS := P.sS
   nd := P.nd
-  gl z := eq_of_rows fun r => by
-    show rowL r (P.base.gf z - (P.S.glay ι κ).Pr (P.base.gf z)) = rowL r (P.base.gf ((P.S.glay ι κ).Pr z))
-    rw [map_sub, P.S.rowL_Pr, P.base.rowL_gf, P.base.rowL_gf, P.S.rowL_Pr]
-    exact (P.ok r).gl _
+  gp z := eq_of_rows fun r => by
+    show rowL r ((P.S.glay ι κ).Pr (P.base.gf ((P.S.glay ι κ).Pr z))) = rowL r 0
+    rw [P.S.rowL_Pr, P.base.rowL_gf, P.S.rowL_Pr, map_zero]
+    exact (P.ok r).gp _
+  sw z v := eq_of_rows fun r => by
+    show rowL r (fderiv ℝ P.base.gf ((P.S.glay ι κ).Pr z) v -
+      (P.S.glay ι κ).Pr (fderiv ℝ P.base.gf ((P.S.glay ι κ).Pr z) v)) =
+      rowL r (fderiv ℝ P.base.gf ((P.S.glay ι κ).Pr z) ((P.S.glay ι κ).Pr v))
+    rw [map_sub, P.S.rowL_Pr, P.base.rowL_D1, P.base.rowL_D1, P.S.rowL_Pr, P.S.rowL_Pr]
+    exact (P.ok r).sw _ _
   caus := P.caus
 
-/-- **`lem:causal`: `Ω_θ` has exactly one stationary point**, for every `θ`. -/
-theorem stat_iff (θ : Frozen.Par (NC ι κ K)) (x : Sp) : P.data.gradΩ θ x = 0 ↔ x = P.cdata.X θ :=
-  P.cdata.stat_iff P.cH_nonneg P.fderiv_le θ (fun x y hy => eq_of_rows fun r => by
-    show rowL r (P.base.gf ((P.S.glay ι κ).Pr x + y)) =
-      rowL r (P.base.gf ((P.S.glay ι κ).Pr x) + fderiv ℝ P.base.gf ((P.S.glay ι κ).Pr x) y)
-    rw [map_add, P.base.rowL_gf, P.base.rowL_gf, P.base.rowL_D1, map_add, P.S.rowL_Pr]
-    exact (P.ok r).lin _ _ (by rw [← P.S.rowL_Pr, hy, map_zero])) x
+/-- **`lem:causal`: `Ω_θ` has exactly one stationary point with vanishing duals**, for every `θ`. -/
+theorem stat_iff (θ : Frozen.Par (NC ι κ K)) {x : Sp} (hx : (P.S.glay ι κ).Pr x = x) :
+    P.data.gradΩ θ x = 0 ↔ x = P.cdata.X θ :=
+  P.cdata.stat_iff θ hx
 
 /-- **The `Frozen.Core` of an MSR action.** -/
 noncomputable def core : Frozen.Core (EuclideanSpace ℝ ((ι ⊕ κ) × K)) (NC ι κ K) :=
@@ -504,6 +508,31 @@ noncomputable def coords : Mask.MCoords P.core P.S.A (Option ((ι ⊕ κ) × K))
   hD4 z a b := P.base.hD4 z a b
   hT := P.base.hT
 
+/-- `κ(θ)` depends only on the columns, the order parameters and the constants `c_B`, `c₁`, not on the rows. -/
+lemma κb_congr (P' : MProb ι κ K τ) (hA : P.S.A = P'.S.A) (hm : P.S.YL.m = P'.S.YL.m)
+    (hR : P.V.χR = P'.V.χR) (hL : P.V.χL = P'.V.χL) (hcB : P.cB = P'.cB) (hc₁ : P.c₁ = P'.c₁)
+    (θ : Frozen.Par (NC ι κ K)) : P.core.κb θ = P'.core.κb θ := by
+  show CData.κb (P.S.glay ι κ) P.data P.cH θ = CData.κb (P'.S.glay ι κ) P'.data P'.cH θ
+  have hM : P.data.M = P'.data.M := by
+    show P.Mc = P'.Mc
+    funext c
+    unfold Mc
+    rw [hA]
+  have hS0 : P.data.S0 = P'.data.S0 := by
+    show clm P.S0m = clm P'.S0m
+    unfold S0m
+    rw [hR, hL]
+  have hH : P.cH = P'.cH := by unfold cH; rw [hcB, hc₁]
+  unfold CData.κb CData.βb
+  rw [hM, hS0, hH]
+  exact congrArg (fun m => _ ^ (m - 1)) hm
+
+/-- The rows of the stationary point have vanishing duals. -/
+lemma X_rowPr (θ : Frozen.Par (NC ι κ K)) (r : ι ⊕ κ) :
+    (P.S.side r).Pr (rowL r (P.core.X θ)) = rowL r (P.core.X θ) := by
+  rw [← P.S.rowL_Pr]
+  exact congrArg _ (P.cdata.X_dual θ)
+
 lemma X_dual (θ : Frozen.Par (NC ι κ K)) (r : ι ⊕ κ) (t : τ) : rowL r (P.core.X θ) ((P.rw r).d t) = 0 := by
   have h : (P.S.glay ι κ).Pr (P.core.X θ) = P.core.X θ := P.cdata.X_dual θ
   rw [← h, P.S.rowL_Pr]
@@ -514,8 +543,8 @@ only. -/
 theorem bhyps {Q : Consts ι κ} (h3 : Fintype.card τ * (P.c₂ * 3) ≤ Q.c₃) (h4 : Fintype.card τ * (P.c₃ * 4) ≤ Q.c₄)
     (hQ : RowData.QOk Q) : Mask.BHyps P.coords Q where
   hκ θ := one_le_pow₀ (by linarith [CData.one_le_βb (D := P.data) P.cH_nonneg θ])
-  hT θ r := triB_t3_at ((RowN.bound2 (P.hbd r) fun t => P.X_dual θ r t).trans h3)
-  hF θ r := quadB_t4_at ((RowN.bound3 (P.hbd r) fun t => P.X_dual θ r t).trans h4)
+  hT θ r := triB_t3_at ((RowN.bound2 (P.hbd r) (P.ok r).pd _).trans h3)
+  hF θ r := quadB_t4_at ((RowN.bound3 (P.hbd r) (P.ok r).pd _).trans h4)
   hφ₁ := hQ.hφ₁
   hφ₂ := hQ.hφ₂
   hπ₀ := hQ.hπ₀

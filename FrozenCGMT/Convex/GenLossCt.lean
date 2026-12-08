@@ -2,7 +2,7 @@
 **`thm:convex` in continuous time for general smooth convex parametric losses `ℓ(y, z)`**.
 
 Assembles the full three-index `(ε, δ, K)` Moore–Osgood continuous-time limit for arbitrary smooth convex
-parametric losses `GenLossHyp ℓ A B₃ B₄` (with real labels `y ∈ ℝ`, covering non-residual losses such as the
+parametric losses `GenLossHyp ℓ A B₃ B₄` (with labels `y` in any finite-dimensional real normed space `Y`, covering non-residual losses such as the
 GLM logistic loss `ℓ(y, z) = log(1 + e^z) − y z`) and merely convex regularisers `LossHyp r L C₃ C₄`:
 
 * `GalFamGen`, `regGenFam_exists`, `CvxFamGen`, `convexGenFam_exists`: Galerkin fixed points at every `(ε, δ, K)`.
@@ -34,15 +34,19 @@ set_option maxHeartbeats 1000000
 
 namespace FrozenCGMT.BENRow
 
+variable {Y : Type} [NormedAddCommGroup Y] [NormedSpace ℝ Y] [FiniteDimensional ℝ Y] [MeasurableSpace Y]
+  [BorelSpace Y]
+
+
 /-! ### Part 1: Galerkin families for parametric `L`-rows -/
 
 /-- **Galerkin problems at all dimensions `K + 1` and sizes `(N n, M n)`** for parametric `L`-rows
-`gL (ψ y) T 0` with real labels `y ∈ ℝ`. -/
-structure GalFamGen (ψ : ℝ → ℝ → ℝ) (r' : ℝ → ℝ) (T α : ℝ) (PL : Measure ℝ) (N M : ℕ → ℕ) where
+`gL (ψ y) T 0` with labels `y ∈ Y`. -/
+structure GalFamGen (ψ : Y → ℝ → ℝ) (r' : ℝ → ℝ) (T α : ℝ) (PL : Measure Y) (N M : ℕ → ℕ) where
   Q : ℕ → ∀ n, Est.Consts (Fin (N n)) (Fin (M n))
   same : ∀ K n, SameScalars (Q K n) (Q K 0)
   hα : ∀ K, (Q K 0).α = α
-  FL : ∀ K, RowSide ℝ (Fin (K + 1) ⊕ Fin (K + 1))
+  FL : ∀ K, RowSide Y (Fin (K + 1) ⊕ Fin (K + 1))
   FR : ∀ K, RowSide Unit (Fin (K + 1) ⊕ Fin (K + 1))
   H : ∀ K, PopHyp (Q K 0) (FL K) (FR K) PL (Measure.dirac ())
   S : ∀ K, PopSol (Q K 0) (FL K) (FR K) PL (Measure.dirac ())
@@ -53,7 +57,7 @@ structure GalFamGen (ψ : ℝ → ℝ → ℝ) (r' : ℝ → ℝ) (T α : ℝ) (
 
 namespace GalFamGen
 
-variable {ψ : ℝ → ℝ → ℝ} {r' : ℝ → ℝ} {T α : ℝ} {PL : Measure ℝ} [IsProbabilityMeasure PL] {N M : ℕ → ℕ}
+variable {ψ : Y → ℝ → ℝ} {r' : ℝ → ℝ} {T α : ℝ} {PL : Measure Y} [IsProbabilityMeasure PL] {N M : ℕ → ℕ}
   (D : GalFamGen ψ r' T α PL N M)
 
 /-- The limit law of the `L`-rows. -/
@@ -64,7 +68,7 @@ noncomputable def νR (K : ℕ) : Measure (EKg K) :=
   rowLaw ((D.FR K).withT (D.S K).tR) (α • (D.S K).QL) (Measure.dirac ())
 
 /-- The limit law of `(label, L-row)`. -/
-noncomputable def νJ (K : ℕ) : Measure (ℝ × EKg K) := jointLaw ((D.FL K).withT (D.S K).tL) (D.S K).QR PL
+noncomputable def νJ (K : ℕ) : Measure (Y × EKg K) := jointLaw ((D.FL K).withT (D.S K).tL) (D.S K).QR PL
 
 instance νJ_prob (K : ℕ) : IsProbabilityMeasure (D.νJ K) := by unfold νJ; infer_instance
 instance νL_prob (K : ℕ) : IsProbabilityMeasure (D.νL K) := by unfold νL; infer_instance
@@ -82,7 +86,7 @@ theorem momR (K : ℕ) : (Matrix.of fun a b => ∫ y, y a * y b ∂(D.νR K)) = 
   exact h.trans h2
 
 /-- The decoupled law of `(label, (v₁, v₂))` at Galerkin dimension `K + 1`. -/
-noncomputable def lawL (hT : 0 < T) (K : ℕ) : Measure (ℝ × Tr2 T) := (D.νJ K).map (mapL hT)
+noncomputable def lawL (hT : 0 < T) (K : ℕ) : Measure (Y × Tr2 T) := (D.νJ K).map (mapL hT)
 
 /-- The decoupled law of `(w, ρ)` at Galerkin dimension `K + 1`. -/
 noncomputable def lawR (hT : 0 < T) (K : ℕ) : Measure (Tr2 T) := (D.νR K).map (rdRR hT)
@@ -116,15 +120,15 @@ lemma card_tendsto (hM : Tendsto M atTop atTop) : Tendsto (fun n => (Fintype.car
   exact h2.congr fun n => by rw [Fintype.card_fin, D.hNM n]
 
 /-- The `L`-rows of the Galerkin saddle at `s = 1`, on the common space `Ωc`. -/
-noncomputable def yL (K n : ℕ) (ω : Ωc (Fin (N n)) (Fin (M n))) (i : Fin (N n)) : EKg K :=
+noncomputable def yL (K n : ℕ) (ω : ΩcY (Fin (N n)) (Fin (M n)) Y) (i : Fin (N n)) : EKg K :=
   rowL (Sum.inl i) (sad ((D.S K).transfer (D.Q K n) (D.same K n)) ((D.H K).transfer (D.same K n)) (Sm ω))
 
 /-- The `R`-rows of the Galerkin saddle at `s = 1`, on the common space `Ωc`. -/
-noncomputable def yR (K n : ℕ) (ω : Ωc (Fin (N n)) (Fin (M n))) (j : Fin (M n)) : EKg K :=
+noncomputable def yR (K n : ℕ) (ω : ΩcY (Fin (N n)) (Fin (M n)) Y) (j : Fin (M n)) : EKg K :=
   rowL (Sum.inr j) (sad ((D.S K).transfer (D.Q K n) (D.same K n)) ((D.H K).transfer (D.same K n)) (Sm ω))
 
 /-- The Galerkin saddle solves the parametric row equations with `X = Xm ω`. -/
-lemma crit (K n : ℕ) (ω : Ωc (Fin (N n)) (Fin (M n))) :
+lemma crit (K n : ℕ) (ω : ΩcY (Fin (N n)) (Fin (M n)) Y) :
     Crit (Xm ω) (fun i => gL (ψ (ω.1 i)) T 0) ((D.FR K).g ()) (D.yL K n ω) (D.yR K n ω) := by
   have h := crit_model ((D.S K).transfer (D.Q K n) (D.same K n)) ((D.H K).transfer (D.same K n)) (Sm ω)
   have eT : Tm (K := Fin (K + 1) ⊕ Fin (K + 1)) (Sm ω) = ω := GalFam.Tm_Sm ω
@@ -141,7 +145,7 @@ theorem convR (hM : Tendsto M atTop atTop) (K : ℕ) :
   intro f C hf hC hb t ht
   have : ∀ n, Nonempty (Fin (N n)) := fun n => ⟨⟨0, D.N_pos n⟩⟩
   have : ∀ n, Nonempty (Fin (M n)) := fun n => ⟨⟨0, D.M_pos n⟩⟩
-  have hS := (D.S K).seqHyp (D.H K) (D.h4L K) (D.h4R K) (D.Q K) (D.same K) (0 : ℝ) () (D.card_tendsto hM)
+  have hS := (D.S K).seqHyp (D.H K) (D.h4L K) (D.h4R K) (D.Q K) (D.same K) (0 : Y) () (D.card_tendsto hM)
   have h := (seqR_joint_weak hS).2 (integrable_const (‖(() : Unit)‖ ^ 4)) (fun q => f q.2) C
     (hf.comp continuous_snd) hC (fun q => (hb q.2).trans
       (mul_le_mul_of_nonneg_left (by nlinarith [sq_nonneg ‖q.1‖]) hC)) t ht
@@ -149,7 +153,7 @@ theorem convR (hM : Tendsto M atTop atTop) (K : ℕ) :
   refine h'.congr fun n => ?_
   set S' := (D.S K).transfer (D.Q K n) (D.same K n)
   set H' := (D.H K).transfer (D.same K n)
-  let Z : ((Fin (N n) → ℝ) × (Fin (M n) → Unit)) ×
+  let Z : ((Fin (N n) → Y) × (Fin (M n) → Unit)) ×
       (Fin (NC (Fin (N n)) (Fin (M n)) (Fin (K + 1) ⊕ Fin (K + 1)) + 1) → ℝ) → ℝ :=
     fun ω => avg fun j => f (rowL (Sum.inr j) (sad S' H' ω))
   have hZ : Continuous Z := continuous_avg fun j =>
@@ -164,7 +168,7 @@ theorem convR (hM : Tendsto M atTop atTop) (K : ℕ) :
   refine congrArg (fun B => ENNReal.toReal ((Pn (ι := fun n => Fin (N n)) (κ := fun n => Fin (M n))
       (N := fun n => NC (Fin (N n)) (Fin (M n)) (Fin (K + 1) ⊕ Fin (K + 1))) PL (Measure.dirac ()) n) B)) ?_
   ext ω
-  have e1 := integral_empJRR (F := (D.S K).seqFam (D.H K) (D.Q K) (D.same K) (0 : ℝ) ()) n ω
+  have e1 := integral_empJRR (F := (D.S K).seqFam (D.H K) (D.Q K) (D.same K) (0 : Y) ()) n ω
     (f := fun q => f q.2) (hf.measurable.comp measurable_snd)
   have e2 : ∫ q, f q.2 ∂(jointLaw ((D.FR K).withT (D.S K).tR) ((D.Q K 0).α • (D.S K).QL) (Measure.dirac ())) =
       ∫ y, f y ∂(D.νR K) := by
@@ -174,19 +178,19 @@ theorem convR (hM : Tendsto M atTop atTop) (K : ℕ) :
   exact iff_of_eq (congrArg₂ (fun u v : ℝ => t ≤ |u - v|) rfl e2)
 
 /-- Joint convergence of `(label, L-row)` on the common space. -/
-theorem convLJ (hM : Tendsto M atTop atTop) (hm4 : Integrable (fun ξ : ℝ => ‖ξ‖ ^ 4) PL) (K : ℕ) :
+theorem convLJ (hM : Tendsto M atTop atTop) (hm4 : Integrable (fun ξ : Y => ‖ξ‖ ^ 4) PL) (K : ℕ) :
     RowConv (fun n => Pc (Fin (N n)) (Fin (M n)) PL) (fun n ω i => (ω.1 i, D.yL K n ω i)) (D.νJ K) := by
   intro f C hf hC hb t ht
   have : ∀ n, Nonempty (Fin (N n)) := fun n => ⟨⟨0, D.N_pos n⟩⟩
   have : ∀ n, Nonempty (Fin (M n)) := fun n => ⟨⟨0, D.M_pos n⟩⟩
-  have hS := (D.S K).seqHyp (D.H K) (D.h4L K) (D.h4R K) (D.Q K) (D.same K) (0 : ℝ) () (D.card_tendsto hM)
+  have hS := (D.S K).seqHyp (D.H K) (D.h4L K) (D.h4R K) (D.Q K) (D.same K) (0 : Y) () (D.card_tendsto hM)
   have h := (seq_joint_weak hS).2 hm4 f C hf hC (fun q => (hb q).trans
       (mul_le_mul_of_nonneg_left (by linarith [prod_sq_le q]) hC)) t ht
   have h' := (ENNReal.tendsto_toReal ENNReal.zero_ne_top).comp h
   refine h'.congr fun n => ?_
   set S' := (D.S K).transfer (D.Q K n) (D.same K n)
   set H' := (D.H K).transfer (D.same K n)
-  let Z : ((Fin (N n) → ℝ) × (Fin (M n) → Unit)) ×
+  let Z : ((Fin (N n) → Y) × (Fin (M n) → Unit)) ×
       (Fin (NC (Fin (N n)) (Fin (M n)) (Fin (K + 1) ⊕ Fin (K + 1)) + 1) → ℝ) → ℝ :=
     fun ω => avg fun i => f (ω.1.1 i, rowL (Sum.inl i) (sad S' H' ω))
   have hZ : Continuous Z := continuous_avg fun i =>
@@ -202,7 +206,7 @@ theorem convLJ (hM : Tendsto M atTop atTop) (hm4 : Integrable (fun ξ : ℝ => �
   refine congrArg (fun B => ENNReal.toReal ((Pn (ι := fun n => Fin (N n)) (κ := fun n => Fin (M n))
       (N := fun n => NC (Fin (N n)) (Fin (M n)) (Fin (K + 1) ⊕ Fin (K + 1))) PL (Measure.dirac ()) n) B)) ?_
   ext ω
-  have e1 := integral_empJ (F := (D.S K).seqFam (D.H K) (D.Q K) (D.same K) (0 : ℝ) ()) n ω (f := f) hf.measurable
+  have e1 := integral_empJ (F := (D.S K).seqFam (D.H K) (D.Q K) (D.same K) (0 : Y) ()) n ω (f := f) hf.measurable
   simp only [Set.mem_setOf_eq]
   rw [e1]
   exact Iff.rfl
@@ -210,13 +214,13 @@ theorem convLJ (hM : Tendsto M atTop atTop) (hm4 : Integrable (fun ξ : ℝ => �
 lemma int_νR (K : ℕ) : Integrable (fun y => ‖y‖ ^ 2) (D.νR K) :=
   integrable_sq_of_one_add (integrable_sq_rowLaw _ _ _ (D.h4R K))
 
-lemma int_νJ (hm4 : Integrable (fun ξ : ℝ => ‖ξ‖ ^ 4) PL) (K : ℕ) : Integrable (fun q => ‖q‖ ^ 2) (D.νJ K) := by
+lemma int_νJ (hm4 : Integrable (fun ξ : Y => ‖ξ‖ ^ 4) PL) (K : ℕ) : Integrable (fun q => ‖q‖ ^ 2) (D.νJ K) := by
   set FL := (D.FL K).withT (D.S K).tL
-  have h1 : Integrable (fun q : ℝ × EKg K => ‖q.1‖ ^ 2) (D.νJ K) := by
+  have h1 : Integrable (fun q : Y × EKg K => ‖q.1‖ ^ 2) (D.νJ K) := by
     have := (memLp_normSq hm4).integrable one_le_two
     rw [← jointLaw_fst FL (D.S K).QR PL] at this
     exact (integrable_map_measure (cont_nsq _).aestronglyMeasurable measurable_fst.aemeasurable).1 this
-  have h2 : Integrable (fun q : ℝ × EKg K => ‖q.2‖ ^ 2) (D.νJ K) := by
+  have h2 : Integrable (fun q : Y × EKg K => ‖q.2‖ ^ 2) (D.νJ K) := by
     have := integrable_sq_of_one_add (integrable_sq_rowLaw FL (D.S K).QR PL (D.h4L K))
     rw [← jointLaw_snd FL (D.S K).QR PL] at this
     exact (integrable_map_measure (cont_nsq _).aestronglyMeasurable measurable_snd.aemeasurable).1 this
@@ -225,7 +229,7 @@ lemma int_νJ (hm4 : Integrable (fun ξ : ℝ => ‖ξ‖ ^ 4) PL) (K : ℕ) : I
   exact prod_sq_le q
 
 /-- **`thm:obs-w2`(i) on the common space**, for `(label, L-row)`. -/
-theorem w2L (hM : Tendsto M atTop atTop) (hm4 : Integrable (fun ξ : ℝ => ‖ξ‖ ^ 4) PL) (K : ℕ) {ε : ℝ}
+theorem w2L (hM : Tendsto M atTop atTop) (hm4 : Integrable (fun ξ : Y => ‖ξ‖ ^ 4) PL) (K : ℕ) {ε : ℝ}
     (hε : 0 < ε) : Tendsto (fun n => (Pc (Fin (N n)) (Fin (M n)) PL).real
       {ω | ENNReal.ofReal ε ≤ W2.W2sq (empM fun i => (ω.1 i, D.yL K n ω i)) (D.νJ K)}) atTop (𝓝 0) := by
   have : ∀ n, Nonempty (Fin (N n)) := fun n => ⟨⟨0, D.N_pos n⟩⟩
@@ -240,14 +244,14 @@ theorem w2R (hM : Tendsto M atTop atTop) (K : ℕ) {ε : ℝ} (hε : 0 < ε) :
 
 /-- **At fixed `K`, `Φ(μ̂^L_K, μ̂^R_K) → Φ(law^L_K, law^R_K)` in probability** for every `UCW2 Φ`. -/
 theorem fix {𝒜 : Type*} [PseudoMetricSpace 𝒜] (hT : 0 < T) (hM : Tendsto M atTop atTop)
-    (hm4 : Integrable (fun ξ : ℝ => ‖ξ‖ ^ 4) PL) {Φ : Measure (ℝ × Tr2 T) → Measure (Tr2 T) → 𝒜}
+    (hm4 : Integrable (fun ξ : Y => ‖ξ‖ ^ 4) PL) {Φ : Measure (Y × Tr2 T) → Measure (Tr2 T) → 𝒜}
     (hΦ : UCW2 Φ) (K : ℕ) {τ : ℝ} (hτ : 0 < τ) :
     Tendsto (fun n => (Pc (Fin (N n)) (Fin (M n)) PL).real
       {ω | τ < dist (obsΦ Φ n ω.1 (fun i => rdLL hT (D.yL K n ω i)) fun j => rdRR hT (D.yR K n ω j))
         (Φ (D.lawL hT K) (D.lawR hT K))}) atTop (𝓝 0) := by
   have : ∀ n, Nonempty (Fin (N n)) := fun n => ⟨⟨0, D.N_pos n⟩⟩
   have : ∀ n, Nonempty (Fin (M n)) := fun n => ⟨⟨0, D.M_pos n⟩⟩
-  set f1 : ℝ × EKg K →L[ℝ] ℝ × Tr2 T := mapL hT
+  set f1 : Y × EKg K →L[ℝ] Y × Tr2 T := mapL hT
   set f2 : EKg K →L[ℝ] Tr2 T := rdRR hT
   have hf1 : Measurable f1 := f1.continuous.measurable
   have hf2 : Measurable f2 := f2.continuous.measurable
@@ -308,10 +312,10 @@ end GalFamGen
 /-! ### Part 2: Existence of `GalFamGen` and `CvxFamGen` -/
 
 /-- **Existence of a `GalFamGen`** for any `PsiFamHyp ψ` and strongly convex `PsiHyp r`. -/
-theorem regGenFam_exists {ψ : ℝ → ℝ → ℝ} {A κ' B₃ B₄ T α : ℝ}
+theorem regGenFam_exists {ψ : Y → ℝ → ℝ} {A κ' B₃ B₄ T α : ℝ}
     (Hψ : PsiFamHyp ψ A κ' B₃ B₄) (hT : 0 < T) (hα : 0 < α)
     {N M : ℕ → ℕ} (hN : ∀ n, 1 ≤ N n) (hNM : ∀ n, (N n : ℝ) = α * M n)
-    (PL : Measure ℝ) [IsProbabilityMeasure PL]
+    (PL : Measure Y) [IsProbabilityMeasure PL]
     (hψ1_2 : Integrable (fun y => (iteratedDeriv 1 (ψ y) 0) ^ 2) PL)
     (hψ1_4 : Integrable (fun y => (iteratedDeriv 1 (ψ y) 0) ^ 4) PL)
     {r : ℝ → ℝ} {Ar κr Cr3 Cr4 : ℝ} (Hr : PsiHyp r Ar κr Cr3 Cr4) :
@@ -331,7 +335,7 @@ theorem regGenFam_exists {ψ : ℝ → ℝ → ℝ} {A κ' B₃ B₄ T α : ℝ}
     popHypRegGen Hr T Hψ hT (Q K 0) rfl (le_max_left _ _) (le_max_left _ _)
       (le_max_right _ _) (le_max_right _ _) (mkQ_ok _ _ _ _ _ _) PL h2abs
   have h4L : ∀ K, Integrable (fun ξ => ‖(sideLGen Hψ hT Hr.inv_pos (Kg := K + 1)).g ξ 0‖ ^ 4) PL := fun K => by
-    have hcont : Continuous fun ξ : ℝ => ‖(sideLGen Hψ hT Hr.inv_pos (Kg := K + 1)).g ξ 0‖ ^ 4 :=
+    have hcont : Continuous fun ξ : Y => ‖(sideLGen Hψ hT Hr.inv_pos (Kg := K + 1)).g ξ 0‖ ^ 4 :=
       ((sideLGen Hψ hT Hr.inv_pos (Kg := K + 1)).hcont.comp (continuous_id.prodMk continuous_const)).norm.pow 4
     set CK : ℝ := T * (‖∫ s in (0 : ℝ)..1, Phi (Kg := K + 1) T Sum.inr s‖ +
         ‖∫ s in (0 : ℝ)..1, Phi (Kg := K + 1) T Sum.inl s‖)
@@ -360,17 +364,17 @@ theorem regGenFam_exists {ψ : ℝ → ℝ → ℝ} {A κ' B₃ B₄ T α : ℝ}
     h4R := fun K => hg4Rreg Hr (Hψ.pt 0) hT }, fun _ => ⟨rfl, rfl⟩⟩
 
 /-- The Galerkin problems of the regularised general-loss problems, at all `(ε, δ, K, n)`. -/
-abbrev CvxFamGen {ℓ : ℝ → ℝ → ℝ} {A B₃ B₄ : ℝ} (Hl : GenLossHyp ℓ A B₃ B₄) (r : ℝ → ℝ)
-    (T α : ℝ) (PL : Measure ℝ) (N M : ℕ → ℕ) : Type _ :=
+abbrev CvxFamGen {ℓ : Y → ℝ → ℝ} {A B₃ B₄ : ℝ} (Hl : GenLossHyp ℓ A B₃ B₄) (r : ℝ → ℝ)
+    (T α : ℝ) (PL : Measure Y) (N M : ℕ → ℕ) : Type _ :=
   ∀ e : Idx, GalFamGen (psiGenD Hl e.hδ) (iteratedDeriv 1 (regl r e.ε)) T α PL N M
 
 /-- **The fixed points exist for every `(ε, δ, K)`** for any smooth convex parametric loss
 `GenLossHyp ℓ A B₃ B₄` and merely convex regulariser `LossHyp r L C₃ C₄`. -/
-theorem convexGenFam_exists {ℓ : ℝ → ℝ → ℝ} {r : ℝ → ℝ} {A B₃ B₄ L C₃ C₄ : ℝ}
+theorem convexGenFam_exists {ℓ : Y → ℝ → ℝ} {r : ℝ → ℝ} {A B₃ B₄ L C₃ C₄ : ℝ}
     (Hl : GenLossHyp ℓ A B₃ B₄) (Hr : LossHyp r L C₃ C₄)
     {T : ℝ} (hT : 0 < T) {α : ℝ} (hα : 0 < α)
     {N M : ℕ → ℕ} (hN : ∀ n, 1 ≤ N n) (hNM : ∀ n, (N n : ℝ) = α * M n)
-    (PL : Measure ℝ) [IsProbabilityMeasure PL]
+    (PL : Measure Y) [IsProbabilityMeasure PL]
     (hgp2 : Integrable (fun y => (iteratedDeriv 1 (ℓ y) 0) ^ 2) PL)
     (hgp4 : Integrable (fun y => (iteratedDeriv 1 (ℓ y) 0) ^ 4) PL) :
     ∃ D : CvxFamGen Hl r T α PL N M, ∀ e K,
@@ -380,8 +384,8 @@ theorem convexGenFam_exists {ℓ : ℝ → ℝ → ℝ} {r : ℝ → ℝ} {A B�
       ∀ K, D.FL K = sideLGen (psiGenD_famHyp Hl e.hδ) hT (Hr.reg e.hε).inv_pos (Kg := K + 1) ∧
         D.FR K = sideRreg (Hr.reg e.hε) T (psiGenD_famHyp Hl e.hδ).hA hT (Kg := K + 1) := fun e => by
     have hψ1_2 : Integrable (fun y => (iteratedDeriv 1 (psiGenD Hl e.hδ y) 0) ^ 2) PL := by
-      have hc : Continuous fun y : ℝ => (iteratedDeriv 1 (psiGenD Hl e.hδ y) 0) ^ 2 :=
-        ((psiGenD_famHyp Hl e.hδ).c1.comp (f := fun y : ℝ => (y, (0 : ℝ))) (continuous_id.prodMk continuous_const)).pow 2
+      have hc : Continuous fun y : Y => (iteratedDeriv 1 (psiGenD Hl e.hδ y) 0) ^ 2 :=
+        ((psiGenD_famHyp Hl e.hδ).c1.comp (f := fun y : Y => (y, (0 : ℝ))) (continuous_id.prodMk continuous_const)).pow 2
       refine (hgp2.const_mul (1 / e.δ ^ 2)).mono' hc.aestronglyMeasurable (Eventually.of_forall fun y => ?_)
       rw [Real.norm_of_nonneg (sq_nonneg _)]
       have h1 := abs_psiGenD_deriv1_zero_le Hl e.hδ y
@@ -389,8 +393,8 @@ theorem convexGenFam_exists {ℓ : ℝ → ℝ → ℝ} {r : ℝ → ℝ} {A B�
       rw [sq_abs, div_pow, sq_abs] at h2
       linarith [show (iteratedDeriv 1 (ℓ y) 0) ^ 2 / e.δ ^ 2 = 1 / e.δ ^ 2 * (iteratedDeriv 1 (ℓ y) 0) ^ 2 by ring]
     have hψ1_4 : Integrable (fun y => (iteratedDeriv 1 (psiGenD Hl e.hδ y) 0) ^ 4) PL := by
-      have hc : Continuous fun y : ℝ => (iteratedDeriv 1 (psiGenD Hl e.hδ y) 0) ^ 4 :=
-        ((psiGenD_famHyp Hl e.hδ).c1.comp (f := fun y : ℝ => (y, (0 : ℝ))) (continuous_id.prodMk continuous_const)).pow 4
+      have hc : Continuous fun y : Y => (iteratedDeriv 1 (psiGenD Hl e.hδ y) 0) ^ 4 :=
+        ((psiGenD_famHyp Hl e.hδ).c1.comp (f := fun y : Y => (y, (0 : ℝ))) (continuous_id.prodMk continuous_const)).pow 4
       refine (hgp4.const_mul (1 / e.δ ^ 4)).mono' hc.aestronglyMeasurable (Eventually.of_forall fun y => ?_)
       rw [Real.norm_of_nonneg (by positivity)]
       have h1 := abs_psiGenD_deriv1_zero_le Hl e.hδ y
@@ -405,25 +409,25 @@ theorem convexGenFam_exists {ℓ : ℝ → ℝ → ℝ} {r : ℝ → ℝ} {A B�
 /-! ### Part 3: Good event and uniform-in-`n` bounds for general parametric losses -/
 
 /-- The good event on `Ωc`: `‖X‖ ≤ √α + 2`, `avg ξ² ≤ m_ξ`, `avg ℓ'(ξ, 0)² ≤ m_g`. -/
-def goodGen (α : ℝ) (PL : Measure ℝ) (ℓ : ℝ → ℝ → ℝ) (N M : ℕ) : Set (Ωc (Fin N) (Fin M)) :=
+def goodGen (α : ℝ) (PL : Measure Y) (ℓ : Y → ℝ → ℝ) (N M : ℕ) : Set (ΩcY (Fin N) (Fin M) Y) :=
   {ω | OpB (Xm ω) (√α + 2) ∧
-    ∑ i, ω.1 i ^ 2 ≤ ((∫ ξ, ξ ^ 2 ∂PL) + 1) * N ∧
+    ∑ i, ‖ω.1 i‖ ^ 2 ≤ ((∫ ξ, ‖ξ‖ ^ 2 ∂PL) + 1) * N ∧
     ∑ i, (iteratedDeriv 1 (ℓ (ω.1 i)) 0) ^ 2 ≤ ((∫ ξ, (iteratedDeriv 1 (ℓ ξ) 0) ^ 2 ∂PL) + 1) * N}
 
 /-- The good event has probability `→ 1`. -/
 lemma goodGen_tendsto {α : ℝ} (hα : 0 < α) {N M : ℕ → ℕ} (hN : ∀ n, 1 ≤ N n)
     (hNM : ∀ n, (N n : ℝ) = α * M n) (hM : Tendsto M atTop atTop)
-    {PL : Measure ℝ} [IsProbabilityMeasure PL]
-    {ℓ : ℝ → ℝ → ℝ} (hc1 : Continuous fun y : ℝ => iteratedDeriv 1 (ℓ y) 0)
-    (hm4 : Integrable (fun ξ : ℝ => ξ ^ 4) PL)
-    (hgp4 : Integrable (fun ξ : ℝ => (iteratedDeriv 1 (ℓ ξ) 0) ^ 4) PL) :
+    {PL : Measure Y} [IsProbabilityMeasure PL]
+    {ℓ : Y → ℝ → ℝ} (hc1 : Continuous fun y : Y => iteratedDeriv 1 (ℓ y) 0)
+    (hm4 : Integrable (fun ξ : Y => ‖ξ‖ ^ 4) PL)
+    (hgp4 : Integrable (fun ξ : Y => (iteratedDeriv 1 (ℓ ξ) 0) ^ 4) PL) :
     Tendsto (fun n => (Pc (Fin (N n)) (Fin (M n)) PL).real (goodGen α PL ℓ (N n) (M n))ᶜ) atTop (𝓝 0) := by
   have h1 : Tendsto (fun n => (Pc (Fin (N n)) (Fin (M n)) PL).real {ω | ¬OpB (Xm ω) (√α + 2)}) atTop (𝓝 0) :=
     opB_tendsto hα N M hNM hM PL
   have hN_top : Tendsto (fun n => (N n : ℝ)) atTop atTop := by
     have := (tendsto_natCast_atTop_atTop.comp hM).const_mul_atTop hα
     exact this.congr fun n => (hNM n).symm
-  have hlln : ∀ {f : ℝ → ℝ}, Continuous f → Integrable (fun ξ => (f ξ) ^ 4) PL →
+  have hlln : ∀ {f : Y → ℝ}, Continuous f → Integrable (fun ξ => (f ξ) ^ 4) PL →
       Tendsto (fun n => (Pc (Fin (N n)) (Fin (M n)) PL).real
         {ω | ¬(∑ i, (f (ω.1 i)) ^ 2 ≤ ((∫ ξ, (f ξ) ^ 2 ∂PL) + 1) * N n)}) atTop (𝓝 0) := by
     intro f hf hf4
@@ -436,7 +440,7 @@ lemma goodGen_tendsto {α : ℝ} (hα : 0 < α) {N M : ℕ → ℕ} (hN : ∀ n,
       tendsto_const_nhds.div_atTop hN_top
     refine squeeze_zero (fun _ => measureReal_nonneg) (fun n => ?_) hlim
     have hNp : (0 : ℝ) < N n := Nat.cast_pos.2 (hN n)
-    have hsub : {ω : Ωc (Fin (N n)) (Fin (M n)) | ¬(∑ i, (f (ω.1 i)) ^ 2 ≤ ((∫ ξ, (f ξ) ^ 2 ∂PL) + 1) * N n)} ⊆
+    have hsub : {ω : ΩcY (Fin (N n)) (Fin (M n)) Y | ¬(∑ i, (f (ω.1 i)) ^ 2 ≤ ((∫ ξ, (f ξ) ^ 2 ∂PL) + 1) * N n)} ⊆
         {ω | (1 : ℝ) ≤ |((N n : ℝ)⁻¹ * ∑ i, (f (ω.1 i)) ^ 2) - ∫ ξ, (f ξ) ^ 2 ∂PL|} := fun ω hω => by
       simp only [mem_setOf_eq, not_le] at hω ⊢
       have hgt : (∫ ξ, (f ξ) ^ 2 ∂PL) + 1 < (N n : ℝ)⁻¹ * ∑ i, (f (ω.1 i)) ^ 2 := by
@@ -447,7 +451,7 @@ lemma goodGen_tendsto {α : ℝ} (hα : 0 < α) {N M : ℕ → ℕ} (hN : ∀ n,
         {ω | (1 : ℝ) ≤ |((N n : ℝ)⁻¹ * ∑ i, (f (ω.1 i)) ^ 2) - ∫ ξ, (f ξ) ^ 2 ∂PL|} =
         (Measure.pi fun _ : Fin (N n) => PL).real
         {w | (1 : ℝ) ≤ |((N n : ℝ)⁻¹ * ∑ i, (f (w i)) ^ 2) - ∫ ξ, (f ξ) ^ 2 ∂PL|} := by
-      have hm : MeasurableSet {w : Fin (N n) → ℝ |
+      have hm : MeasurableSet {w : Fin (N n) → Y |
           (1 : ℝ) ≤ |((N n : ℝ)⁻¹ * ∑ i, (f (w i)) ^ 2) - ∫ ξ, (f ξ) ^ 2 ∂PL|} :=
         (isClosed_le continuous_const
           (((continuous_const.mul (continuous_finsetSum _ fun i _ => (hf.comp (continuous_apply i)).pow 2)).sub
@@ -464,23 +468,23 @@ lemma goodGen_tendsto {α : ℝ} (hα : 0 < α) {N M : ℕ → ℕ} (hN : ∀ n,
     rw [measureReal_def]
     exact (ENNReal.toReal_mono (by simp) hch).trans (by
       rw [ENNReal.toReal_ofReal (div_nonneg (variance_nonneg _ _) hNp.le)])
-  have h2 := hlln continuous_id hm4
+  have h2 := hlln continuous_norm hm4
   have h3 := hlln hc1 hgp4
   have hsum : Tendsto (fun n =>
       (Pc (Fin (N n)) (Fin (M n)) PL).real {ω | ¬OpB (Xm ω) (√α + 2)} +
-      (Pc (Fin (N n)) (Fin (M n)) PL).real {ω | ¬(∑ i, ω.1 i ^ 2 ≤ ((∫ ξ, ξ ^ 2 ∂PL) + 1) * N n)} +
+      (Pc (Fin (N n)) (Fin (M n)) PL).real {ω | ¬(∑ i, ‖ω.1 i‖ ^ 2 ≤ ((∫ ξ, ‖ξ‖ ^ 2 ∂PL) + 1) * N n)} +
       (Pc (Fin (N n)) (Fin (M n)) PL).real
         {ω | ¬(∑ i, (iteratedDeriv 1 (ℓ (ω.1 i)) 0) ^ 2 ≤ ((∫ ξ, (iteratedDeriv 1 (ℓ ξ) 0) ^ 2 ∂PL) + 1) * N n)})
       atTop (𝓝 0) := by
     simpa using (h1.add h2).add h3
   refine squeeze_zero (fun _ => measureReal_nonneg) (fun n => ?_) hsum
   have hsub : (goodGen α PL ℓ (N n) (M n))ᶜ ⊆
-      ({ω | ¬OpB (Xm ω) (√α + 2)} ∪ {ω | ¬(∑ i, ω.1 i ^ 2 ≤ ((∫ ξ, ξ ^ 2 ∂PL) + 1) * N n)}) ∪
+      ({ω | ¬OpB (Xm ω) (√α + 2)} ∪ {ω | ¬(∑ i, ‖ω.1 i‖ ^ 2 ≤ ((∫ ξ, ‖ξ‖ ^ 2 ∂PL) + 1) * N n)}) ∪
       {ω | ¬(∑ i, (iteratedDeriv 1 (ℓ (ω.1 i)) 0) ^ 2 ≤ ((∫ ξ, (iteratedDeriv 1 (ℓ ξ) 0) ^ 2 ∂PL) + 1) * N n)} := by
     intro ω hω
     simp only [goodGen, mem_compl_iff, mem_setOf_eq, mem_union, not_and] at hω ⊢
     by_cases a : OpB (Xm ω) (√α + 2)
-    · by_cases b : ∑ i, ω.1 i ^ 2 ≤ ((∫ ξ, ξ ^ 2 ∂PL) + 1) * N n
+    · by_cases b : ∑ i, ‖ω.1 i‖ ^ 2 ≤ ((∫ ξ, ‖ξ‖ ^ 2 ∂PL) + 1) * N n
       · exact Or.inr (hω a b)
       · exact Or.inl (Or.inr b)
     · exact Or.inl (Or.inl a)
@@ -511,8 +515,8 @@ private lemma norm_adjoint_Xclm_le {ι κ : Type*} [Fintype ι] [Fintype κ] (X 
     exact le_of_mul_le_mul_right h5 hv0
 
 /-- `‖GGen ℓ r X y 0‖² ≤ 2 (s² ∑_i ℓ'(y_i, 0)² + p r'(0)²)` when `OpB X s`. -/
-lemma norm_GGen_zero_sq_le {ι κ : Type*} [Fintype ι] [Fintype κ] {ℓ : ℝ → ℝ → ℝ} {r : ℝ → ℝ}
-    {X : ι → κ → ℝ} {s : ℝ} (hs : 0 ≤ s) (hX : OpB X s) (y : ι → ℝ) :
+lemma norm_GGen_zero_sq_le {ι κ : Type*} [Fintype ι] [Fintype κ] {ℓ : Y → ℝ → ℝ} {r : ℝ → ℝ}
+    {X : ι → κ → ℝ} {s : ℝ} (hs : 0 ≤ s) (hX : OpB X s) (y : ι → Y) :
     ‖GGen ℓ r X y 0‖ ^ 2 ≤
       2 * (s ^ 2 * (∑ i, (iteratedDeriv 1 (ℓ (y i)) 0) ^ 2) + (Fintype.card κ : ℝ) * (iteratedDeriv 1 r 0) ^ 2) := by
   set a : EuclideanSpace ℝ κ := (ContinuousLinearMap.adjoint (Xclm X)) (vGen ℓ y (Xclm X 0))
@@ -543,17 +547,17 @@ section RateGen
 variable {ι κ : Type*} [Fintype ι] [Fintype κ] [DecidableEq ι] [DecidableEq κ]
 
 /-- The unregularised gradient flow predicate for `ΦGen ℓ r X y`. -/
-def IsGFGen (ℓ : ℝ → ℝ → ℝ) (r : ℝ → ℝ) (X : ι → κ → ℝ) (y : ι → ℝ)
+def IsGFGen (ℓ : Y → ℝ → ℝ) (r : ℝ → ℝ) (X : ι → κ → ℝ) (y : ι → Y)
     (w : ℝ → EuclideanSpace ℝ κ) : Prop :=
   w 0 = 0 ∧ ∀ t, HasDerivAt w (-GGen ℓ r X y (w t)) t
 
 /-- The regularised dual field `v_{δ}(w) = vGen ℓ y (Xw) + δ • Xw`. -/
-noncomputable def vGenReg (ℓ : ℝ → ℝ → ℝ) (δ : ℝ) (X : ι → κ → ℝ) (y : ι → ℝ)
+noncomputable def vGenReg (ℓ : Y → ℝ → ℝ) (δ : ℝ) (X : ι → κ → ℝ) (y : ι → Y)
     (w : EuclideanSpace ℝ κ) : EuclideanSpace ℝ ι :=
   vGen ℓ y (Xclm X w) + δ • Xclm X w
 
 /-- The regularised gradient field `G_{ε,δ}(w) = GGen ℓ r X y w + ε • w + δ • Xᵀ X w`. -/
-noncomputable def GGenReg (ℓ : ℝ → ℝ → ℝ) (r : ℝ → ℝ) (ε δ : ℝ) (X : ι → κ → ℝ) (y : ι → ℝ)
+noncomputable def GGenReg (ℓ : Y → ℝ → ℝ) (r : ℝ → ℝ) (ε δ : ℝ) (X : ι → κ → ℝ) (y : ι → Y)
     (w : EuclideanSpace ℝ κ) : EuclideanSpace ℝ κ :=
   GGen ℓ r X y w + ε • w + δ • (ContinuousLinearMap.adjoint (Xclm X)) (Xclm X w)
 
@@ -571,8 +575,8 @@ private lemma adjoint_Xclm_apply (X : ι → κ → ℝ) (u : EuclideanSpace ℝ
     rw [hx, mul_comm]
   rw [← h2, h1, h3]
 
-private lemma GGenReg_eq_grad {ℓ : ℝ → ℝ → ℝ} {r : ℝ → ℝ} {A B₃ B₄ L C₃ C₄ ε δ : ℝ}
-    (Hl : GenLossHyp ℓ A B₃ B₄) (Hr : LossHyp r L C₃ C₄) (X : ι → κ → ℝ) (y : ι → ℝ)
+private lemma GGenReg_eq_grad {ℓ : Y → ℝ → ℝ} {r : ℝ → ℝ} {A B₃ B₄ L C₃ C₄ ε δ : ℝ}
+    (Hl : GenLossHyp ℓ A B₃ B₄) (Hr : LossHyp r L C₃ C₄) (X : ι → κ → ℝ) (y : ι → Y)
     (w : EuclideanSpace ℝ κ) (j : κ) :
     GGenReg ℓ r ε δ X y w j =
       ∑ i, X i j * vGenReg ℓ δ X y w i + iteratedDeriv 1 (regl r ε) (w j) := by
@@ -584,15 +588,15 @@ private lemma GGenReg_eq_grad {ℓ : ℝ → ℝ → ℝ} {r : ℝ → ℝ} {A B
     rw [Finset.mul_sum]; exact Finset.sum_congr rfl fun i _ => by ring
   linarith
 
-private lemma vGenReg_eq {ℓ : ℝ → ℝ → ℝ} {A B₃ B₄ δ : ℝ} (Hl : GenLossHyp ℓ A B₃ B₄)
-    (X : ι → κ → ℝ) (y : ι → ℝ) (w : EuclideanSpace ℝ κ) (i : ι) :
+private lemma vGenReg_eq {ℓ : Y → ℝ → ℝ} {A B₃ B₄ δ : ℝ} (Hl : GenLossHyp ℓ A B₃ B₄)
+    (X : ι → κ → ℝ) (y : ι → Y) (w : EuclideanSpace ℝ κ) (i : ι) :
     vGenReg ℓ δ X y w i = iteratedDeriv 1 (regl (ℓ (y i)) δ) (∑ j, X i j * w j) := by
   have hx : (Xclm X w) i = ∑ j, X i j * w j := rfl
   have hl1 := congrFun ((Hl.pt (y i)).reg1 δ) (∑ j, X i j * w j)
   simp only [vGenReg, vGen, PiLp.add_apply, PiLp.smul_apply, smul_eq_mul, hx, hl1]
 
-private lemma contDiff_vGenReg {ℓ : ℝ → ℝ → ℝ} {A B₃ B₄ δ : ℝ} (Hl : GenLossHyp ℓ A B₃ B₄)
-    (X : ι → κ → ℝ) (y : ι → ℝ) : ContDiff ℝ 1 (vGenReg ℓ δ X y) := by
+private lemma contDiff_vGenReg {ℓ : Y → ℝ → ℝ} {A B₃ B₄ δ : ℝ} (Hl : GenLossHyp ℓ A B₃ B₄)
+    (X : ι → κ → ℝ) (y : ι → Y) : ContDiff ℝ 1 (vGenReg ℓ δ X y) := by
   have hv : ContDiff ℝ 1 (fun w : EuclideanSpace ℝ κ => vGen ℓ y (Xclm X w)) := by
     have e : (fun w : EuclideanSpace ℝ κ => vGen ℓ y (Xclm X w)) =
         fun w => ∑ i : ι, iteratedDeriv 1 (ℓ (y i)) ((Xclm X w) i) • EuclideanSpace.single i (1 : ℝ) := by
@@ -602,8 +606,8 @@ private lemma contDiff_vGenReg {ℓ : ℝ → ℝ → ℝ} {A B₃ B₄ δ : ℝ
       ((Hl.pt (y i)).cd1.comp ((EuclideanSpace.proj (𝕜 := ℝ) i).comp (Xclm X)).contDiff).smul contDiff_const
   exact hv.add ((contDiff_const (c := δ)).smul (Xclm X).contDiff)
 
-private lemma contDiff_GGenReg {ℓ : ℝ → ℝ → ℝ} {r : ℝ → ℝ} {A B₃ B₄ L C₃ C₄ ε δ : ℝ}
-    (Hl : GenLossHyp ℓ A B₃ B₄) (Hr : LossHyp r L C₃ C₄) (X : ι → κ → ℝ) (y : ι → ℝ) :
+private lemma contDiff_GGenReg {ℓ : Y → ℝ → ℝ} {r : ℝ → ℝ} {A B₃ B₄ L C₃ C₄ ε δ : ℝ}
+    (Hl : GenLossHyp ℓ A B₃ B₄) (Hr : LossHyp r L C₃ C₄) (X : ι → κ → ℝ) (y : ι → Y) :
     ContDiff ℝ 1 (GGenReg ℓ r ε δ X y) := by
   have hv := contDiff_vGenReg Hl (δ := δ) X y
   have hr : ContDiff ℝ 1 (fun w : EuclideanSpace ℝ κ => WithLp.toLp 2 fun j : κ => iteratedDeriv 1 (regl r ε) (w j)) := by
@@ -624,8 +628,8 @@ private lemma contDiff_GGenReg {ℓ : ℝ → ℝ → ℝ} {r : ℝ → ℝ} {A 
   rw [e]
   exact ((ContinuousLinearMap.adjoint (Xclm X)).contDiff.comp hv).add hr
 
-private lemma vGenReg_lip {ℓ : ℝ → ℝ → ℝ} {A B₃ B₄ δ s : ℝ} (Hl : GenLossHyp ℓ A B₃ B₄)
-    (hδ : 0 < δ) (hs : 0 ≤ s) {X : ι → κ → ℝ} (hX : OpB X s) (y : ι → ℝ) (w w' : EuclideanSpace ℝ κ) :
+private lemma vGenReg_lip {ℓ : Y → ℝ → ℝ} {A B₃ B₄ δ s : ℝ} (Hl : GenLossHyp ℓ A B₃ B₄)
+    (hδ : 0 < δ) (hs : 0 ≤ s) {X : ι → κ → ℝ} (hX : OpB X s) (y : ι → Y) (w w' : EuclideanSpace ℝ κ) :
     ‖vGenReg ℓ δ X y w - vGenReg ℓ δ X y w'‖ ≤ (A + δ) * s * ‖w - w'‖ := by
   have hA := Hl.hA
   have hsq : ‖vGenReg ℓ δ X y w - vGenReg ℓ δ X y w'‖ ^ 2 ≤ ((A + δ) * s * ‖w - w'‖) ^ 2 := by
@@ -648,9 +652,9 @@ private lemma vGenReg_lip {ℓ : ℝ → ℝ → ℝ} {A B₃ B₄ δ s : ℝ} (
       _ = (A + δ) ^ 2 * s ^ 2 * ‖w - w'‖ ^ 2 := by ring
   exact le_of_sq_le_sq hsq (by positivity)
 
-private lemma GGenReg_lip {ℓ : ℝ → ℝ → ℝ} {r : ℝ → ℝ} {A B₃ B₄ L C₃ C₄ ε δ s : ℝ}
+private lemma GGenReg_lip {ℓ : Y → ℝ → ℝ} {r : ℝ → ℝ} {A B₃ B₄ L C₃ C₄ ε δ s : ℝ}
     (Hl : GenLossHyp ℓ A B₃ B₄) (Hr : LossHyp r L C₃ C₄) (hε : 0 < ε) (hδ : 0 < δ)
-    (hs : 0 ≤ s) {X : ι → κ → ℝ} (hX : OpB X s) (y : ι → ℝ) (w w' : EuclideanSpace ℝ κ) :
+    (hs : 0 ≤ s) {X : ι → κ → ℝ} (hX : OpB X s) (y : ι → Y) (w w' : EuclideanSpace ℝ κ) :
     ‖GGenReg ℓ r ε δ X y w - GGenReg ℓ r ε δ X y w'‖ ≤ ((A + δ) * s ^ 2 + (L + ε)) * ‖w - w'‖ := by
   have hA := Hl.hA; have hL := Hr.hA
   have hv := vGenReg_lip Hl hδ hs hX y w w'
@@ -681,8 +685,8 @@ private lemma GGenReg_lip {ℓ : ℝ → ℝ → ℝ} {r : ℝ → ℝ} {A B₃ 
     _ ≤ (A + δ) * s ^ 2 * ‖w - w'‖ + (L + ε) * ‖w - w'‖ := add_le_add h1 h2
     _ = ((A + δ) * s ^ 2 + (L + ε)) * ‖w - w'‖ := by ring
 
-private lemma lip_neg_GGen {ℓ : ℝ → ℝ → ℝ} {r : ℝ → ℝ} {A B₃ B₄ L C₃ C₄ : ℝ}
-    (Hl : GenLossHyp ℓ A B₃ B₄) (Hr : LossHyp r L C₃ C₄) (X : ι → κ → ℝ) (y : ι → ℝ) :
+private lemma lip_neg_GGen {ℓ : Y → ℝ → ℝ} {r : ℝ → ℝ} {A B₃ B₄ L C₃ C₄ : ℝ}
+    (Hl : GenLossHyp ℓ A B₃ B₄) (Hr : LossHyp r L C₃ C₄) (X : ι → κ → ℝ) (y : ι → Y) :
     LipschitzWith (A * ‖Xclm X‖ ^ 2 + L).toNNReal (fun w => -GGen ℓ r X y w) := by
   have hA := Hl.hA; have hL := Hr.hA
   refine LipschitzWith.of_dist_le_mul fun u v => ?_
@@ -724,9 +728,9 @@ private lemma lip_neg_GGen {ℓ : ℝ → ℝ → ℝ} {r : ℝ → ℝ} {A B₃
     _ ≤ A * ‖Xclm X‖ ^ 2 * ‖u - v‖ + L * ‖u - v‖ := add_le_add h1 hr_lip
     _ = (A * ‖Xclm X‖ ^ 2 + L) * ‖u - v‖ := by ring
 
-private lemma GGenReg_mono {ℓ : ℝ → ℝ → ℝ} {r : ℝ → ℝ} {A B₃ B₄ L C₃ C₄ ε δ : ℝ}
+private lemma GGenReg_mono {ℓ : Y → ℝ → ℝ} {r : ℝ → ℝ} {A B₃ B₄ L C₃ C₄ ε δ : ℝ}
     (Hl : GenLossHyp ℓ A B₃ B₄) (Hr : LossHyp r L C₃ C₄) (hε : 0 < ε) (hδ : 0 < δ)
-    (X : ι → κ → ℝ) (y : ι → ℝ) (w w' : EuclideanSpace ℝ κ) :
+    (X : ι → κ → ℝ) (y : ι → Y) (w w' : EuclideanSpace ℝ κ) :
     0 ≤ ⟪GGenReg ℓ r ε δ X y w - GGenReg ℓ r ε δ X y w', w - w'⟫ := by
   have hv : 0 ≤ ∑ i, (vGenReg ℓ δ X y w i - vGenReg ℓ δ X y w' i) * (∑ j, X i j * (w - w') j) := by
     refine Finset.sum_nonneg fun i _ => ?_
@@ -758,7 +762,7 @@ private lemma GGenReg_mono {ℓ : ℝ → ℝ → ℝ} {r : ℝ → ℝ} {A B₃
   exact add_nonneg hv hr
 
 /-- The BEN path `(a = w', v, v, -w)` of the regularised general-loss flow. -/
-private noncomputable def gfGenPath (ℓ : ℝ → ℝ → ℝ) (r : ℝ → ℝ) (ε δ : ℝ) (X : ι → κ → ℝ) (y : ι → ℝ)
+private noncomputable def gfGenPath (ℓ : Y → ℝ → ℝ) (r : ℝ → ℝ) (ε δ : ℝ) (X : ι → κ → ℝ) (y : ι → Y)
     (w : ℝ → EuclideanSpace ℝ κ) : Path ι κ where
   a j t := -GGenReg ℓ r ε δ X y (w t) j
   v2 i t := vGenReg ℓ δ X y (w t) i
@@ -766,15 +770,15 @@ private noncomputable def gfGenPath (ℓ : ℝ → ℝ → ℝ) (r : ℝ → ℝ
   ρ j t := -w t j
 
 /-- Time derivatives of `gfGenPath`. -/
-private noncomputable def gfGenD (ℓ : ℝ → ℝ → ℝ) (r : ℝ → ℝ) (ε δ : ℝ) (X : ι → κ → ℝ) (y : ι → ℝ)
+private noncomputable def gfGenD (ℓ : Y → ℝ → ℝ) (r : ℝ → ℝ) (ε δ : ℝ) (X : ι → κ → ℝ) (y : ι → Y)
     (w : ℝ → EuclideanSpace ℝ κ) : Path ι κ where
   a j t := -(fderiv ℝ (GGenReg ℓ r ε δ X y) (w t) (-GGenReg ℓ r ε δ X y (w t))) j
   v2 i t := (fderiv ℝ (vGenReg ℓ δ X y) (w t) (-GGenReg ℓ r ε δ X y (w t))) i
   v1 i t := (fderiv ℝ (vGenReg ℓ δ X y) (w t) (-GGenReg ℓ r ε δ X y (w t))) i
   ρ j t := GGenReg ℓ r ε δ X y (w t) j
 
-private lemma gfGenPath_w {ℓ : ℝ → ℝ → ℝ} {r : ℝ → ℝ} {A B₃ B₄ L C₃ C₄ ε δ : ℝ}
-    (Hl : GenLossHyp ℓ A B₃ B₄) (Hr : LossHyp r L C₃ C₄) (X : ι → κ → ℝ) (y : ι → ℝ)
+private lemma gfGenPath_w {ℓ : Y → ℝ → ℝ} {r : ℝ → ℝ} {A B₃ B₄ L C₃ C₄ ε δ : ℝ}
+    (Hl : GenLossHyp ℓ A B₃ B₄) (Hr : LossHyp r L C₃ C₄) (X : ι → κ → ℝ) (y : ι → Y)
     {w : ℝ → EuclideanSpace ℝ κ} (hw0 : w 0 = 0)
     (hw : ∀ t, HasDerivAt w (-GGenReg ℓ r ε δ X y (w t)) t) (j : κ) (t : ℝ) :
     (gfGenPath ℓ r ε δ X y w).w j t = w t j := by
@@ -787,8 +791,8 @@ private lemma gfGenPath_w {ℓ : ℝ → ℝ → ℝ} {r : ℝ → ℝ} {A B₃ 
   simp only [Path.w, prim, gfGenPath, hw0, PiLp.zero_apply, sub_zero] at hint ⊢
   exact hint
 
-private lemma gfGen_smooth {ℓ : ℝ → ℝ → ℝ} {r : ℝ → ℝ} {A B₃ B₄ L C₃ C₄ ε δ : ℝ}
-    (Hl : GenLossHyp ℓ A B₃ B₄) (Hr : LossHyp r L C₃ C₄) (X : ι → κ → ℝ) (y : ι → ℝ)
+private lemma gfGen_smooth {ℓ : Y → ℝ → ℝ} {r : ℝ → ℝ} {A B₃ B₄ L C₃ C₄ ε δ : ℝ}
+    (Hl : GenLossHyp ℓ A B₃ B₄) (Hr : LossHyp r L C₃ C₄) (X : ι → κ → ℝ) (y : ι → Y)
     {w : ℝ → EuclideanSpace ℝ κ} (hw : ∀ t, HasDerivAt w (-GGenReg ℓ r ε δ X y (w t)) t) :
     Smooth (gfGenPath ℓ r ε δ X y w) (gfGenD ℓ r ε δ X y w) := by
   have cw : Continuous w := continuous_iff_continuousAt.2 fun t => (hw t).continuousAt
@@ -815,9 +819,9 @@ private lemma gfGen_smooth {ℓ : ℝ → ℝ → ℝ} {r : ℝ → ℝ} {A B₃
       ((cV.continuous_fderiv one_ne_zero).comp cw |>.clm_apply (cF.continuous.comp cw).neg)
   · exact (EuclideanSpace.proj (𝕜 := ℝ) j).continuous.comp (cF.continuous.comp cw)
 
-private lemma gfGen_flow {ℓ : ℝ → ℝ → ℝ} {r : ℝ → ℝ} {A B₃ B₄ L C₃ C₄ ε δ T : ℝ}
+private lemma gfGen_flow {ℓ : Y → ℝ → ℝ} {r : ℝ → ℝ} {A B₃ B₄ L C₃ C₄ ε δ T : ℝ}
     (Hl : GenLossHyp ℓ A B₃ B₄) (Hr : LossHyp r L C₃ C₄) (hδ : 0 < δ) (hT : 0 < T)
-    (X : ι → κ → ℝ) (y : ι → ℝ) {w : ℝ → EuclideanSpace ℝ κ}
+    (X : ι → κ → ℝ) (y : ι → Y) {w : ℝ → EuclideanSpace ℝ κ}
     (hw0 : w 0 = 0) (hw : ∀ t, HasDerivAt w (-GGenReg ℓ r ε δ X y (w t)) t) :
     Flow X (fun i => iteratedDeriv 1 (psiGenD Hl hδ (y i))) (iteratedDeriv 1 (regl r ε)) T
       (gfGenPath ℓ r ε δ X y w) := by
@@ -841,9 +845,9 @@ private lemma gfGen_flow {ℓ : ℝ → ℝ → ℝ} {r : ℝ → ℝ} {A B₃ B
     linarith
   · rw [hw_eq]; rfl
 
-private lemma gfGen_dsq {ℓ : ℝ → ℝ → ℝ} {r : ℝ → ℝ} {A B₃ B₄ L C₃ C₄ ε δ s T : ℝ}
+private lemma gfGen_dsq {ℓ : Y → ℝ → ℝ} {r : ℝ → ℝ} {A B₃ B₄ L C₃ C₄ ε δ s T : ℝ}
     (Hl : GenLossHyp ℓ A B₃ B₄) (Hr : LossHyp r L C₃ C₄) (hε : 0 < ε) (hδ : 0 < δ)
-    (hs : 0 ≤ s) (hT : 0 < T) {X : ι → κ → ℝ} (hX : OpB X s) (y : ι → ℝ)
+    (hs : 0 ≤ s) (hT : 0 < T) {X : ι → κ → ℝ} (hX : OpB X s) (y : ι → Y)
     {w : ℝ → EuclideanSpace ℝ κ} (hw0 : w 0 = 0)
     (hw : ∀ t, HasDerivAt w (-GGenReg ℓ r ε δ X y (w t)) t) :
     dsq T (gfGenD ℓ r ε δ X y w) ≤
@@ -928,11 +932,11 @@ private lemma gfGen_dsq {ℓ : ℝ → ℝ → ℝ} {r : ℝ → ℝ} {A B₃ B�
 end RateGen
 
 /-- **Uniform-in-`n` Galerkin rate for all four trajectories** at fixed `e : Idx` on `goodGen`. -/
-lemma gfGen_rate4 {ℓ : ℝ → ℝ → ℝ} {r : ℝ → ℝ} {A B₃ B₄ L C₃ C₄ T α : ℝ}
+lemma gfGen_rate4 {ℓ : Y → ℝ → ℝ} {r : ℝ → ℝ} {A B₃ B₄ L C₃ C₄ T α : ℝ}
     (Hl : GenLossHyp ℓ A B₃ B₄) (Hr : LossHyp r L C₃ C₄) (hT : 0 < T)
-    {PL : Measure ℝ} [IsProbabilityMeasure PL] {N M : ℕ → ℕ}
+    {PL : Measure Y} [IsProbabilityMeasure PL] {N M : ℕ → ℕ}
     (e : Idx) (D : GalFamGen (psiGenD Hl e.hδ) (iteratedDeriv 1 (regl r e.ε)) T α PL N M)
-    (w : ∀ n, Ωc (Fin (N n)) (Fin (M n)) → ℝ → EuclideanSpace ℝ (Fin (M n)))
+    (w : ∀ n, ΩcY (Fin (N n)) (Fin (M n)) Y → ℝ → EuclideanSpace ℝ (Fin (M n)))
     (hw0 : ∀ n ω, w n ω 0 = 0)
     (hw : ∀ n ω t, HasDerivAt (w n ω) (-GGenReg ℓ r e.ε e.δ (Xm ω) ω.1 (w n ω t)) t) :
     ∃ c : ℕ → ℝ, Tendsto c atTop (𝓝 0) ∧ ∀ K n, ∀ ω ∈ goodGen α PL ℓ (N n) (M n),
@@ -1090,14 +1094,14 @@ lemma gfGen_rate4 {ℓ : ℝ → ℝ → ℝ} {r : ℝ → ℝ} {A B₃ B₄ L C
 
 section MainGen
 
-variable {ℓ : ℝ → ℝ → ℝ} {r : ℝ → ℝ} {A B₃ B₄ L C₃ C₄ : ℝ}
+variable {ℓ : Y → ℝ → ℝ} {r : ℝ → ℝ} {A B₃ B₄ L C₃ C₄ : ℝ}
   (Hl : GenLossHyp ℓ A B₃ B₄) (Hr : LossHyp r L C₃ C₄)
-  {T α : ℝ} {PL : Measure ℝ} [IsProbabilityMeasure PL] {N M : ℕ → ℕ}
+  {T α : ℝ} {PL : Measure Y} [IsProbabilityMeasure PL] {N M : ℕ → ℕ}
 
 include Hl in
 /-- Continuity of the unregularised dual trajectory `t ↦ vGen ℓ y (Xclm X (γ t))`. -/
 lemma cont_vGen {ι κ : Type*} [Fintype ι] [Fintype κ] [DecidableEq ι] [DecidableEq κ]
-    {X : ι → κ → ℝ} (y : ι → ℝ) {γ : ℝ → EuclideanSpace ℝ κ} (hγ : Continuous γ) :
+    {X : ι → κ → ℝ} (y : ι → Y) {γ : ℝ → EuclideanSpace ℝ κ} (hγ : Continuous γ) :
     Continuous fun t => vGen ℓ y (Xclm X (γ t)) := by
   have hv : Continuous fun w : EuclideanSpace ℝ κ => vGen ℓ y (Xclm X w) := by
     have e : (fun w : EuclideanSpace ℝ κ => vGen ℓ y (Xclm X w)) = vGenReg ℓ 0 X y :=
@@ -1112,16 +1116,16 @@ for any uniformly continuous observable `ζ` (`UCObs`) converging in probability
 to `Lim e K`, the iterated limit `ℓ* = lim_{ε,δ→0} lim_{K→∞} Lim e K` exists and `ζ` at the unregularised
 gradient flow `γ` converges to `ℓ*` in probability. -/
 theorem convexGen_core (hT : 0 < T) (hM : Tendsto M atTop atTop)
-    (hm4 : Integrable (fun ξ : ℝ => ξ ^ 4) PL)
-    (hgp4 : Integrable (fun ξ : ℝ => (iteratedDeriv 1 (ℓ ξ) 0) ^ 4) PL)
+    (hm4 : Integrable (fun ξ : Y => ‖ξ‖ ^ 4) PL)
+    (hgp4 : Integrable (fun ξ : Y => (iteratedDeriv 1 (ℓ ξ) 0) ^ 4) PL)
     (D : CvxFamGen Hl r T α PL N M)
     {𝒜 : Type*} [MetricSpace 𝒜] [CompleteSpace 𝒜]
-    (ζ : ∀ n, (Fin (N n) → ℝ) → (Fin (N n) → Tr2 T) → (Fin (M n) → Tr2 T) → 𝒜) (hζ : UCObs ζ)
+    (ζ : ∀ n, (Fin (N n) → Y) → (Fin (N n) → Tr2 T) → (Fin (M n) → Tr2 T) → 𝒜) (hζ : UCObs ζ)
     (Lim : Idx → ℕ → 𝒜)
     (hfix : ∀ e K, ∀ τ > 0, Tendsto (fun n => (Pc (Fin (N n)) (Fin (M n)) PL).real
       {ω | τ < dist (ζ n ω.1 (fun i => rdLL hT ((D e).yL K n ω i)) fun j => rdRR hT ((D e).yR K n ω j))
         (Lim e K)}) atTop (𝓝 0))
-    (γ : ∀ n, Ωc (Fin (N n)) (Fin (M n)) → ℝ → EuclideanSpace ℝ (Fin (M n)))
+    (γ : ∀ n, ΩcY (Fin (N n)) (Fin (M n)) Y → ℝ → EuclideanSpace ℝ (Fin (M n)))
     (hγ : ∀ n ω, IsGFGen ℓ r (Xm ω) ω.1 (γ n ω)) :
     ∃ (Le : Idx → 𝒜) (ℓ0 : 𝒜), (∀ e, Tendsto (Lim e) atTop (𝓝 (Le e))) ∧ Tendsto Le idxF (𝓝 ℓ0) ∧
       ∀ τ > 0, Tendsto (fun n => (Pc (Fin (N n)) (Fin (M n)) PL).real
@@ -1135,17 +1139,17 @@ theorem convexGen_core (hT : 0 < T) (hM : Tendsto M atTop atTop)
   have hA := Hl.hA
   set s : ℝ := √α + 2
   have hs : 0 ≤ s := by positivity
-  set mξ : ℝ := (∫ ξ, ξ ^ 2 ∂PL) + 1
+  set mξ : ℝ := (∫ ξ, ‖ξ‖ ^ 2 ∂PL) + 1
   set mg : ℝ := (∫ ξ, (iteratedDeriv 1 (ℓ ξ) 0) ^ 2 ∂PL) + 1
   have hmξ : 0 ≤ mξ := add_nonneg (integral_nonneg fun _ => sq_nonneg _) zero_le_one
   have hmg : 0 ≤ mg := add_nonneg (integral_nonneg fun _ => sq_nonneg _) zero_le_one
-  set G : ∀ n, Set (Ωc (Fin (N n)) (Fin (M n))) := fun n => goodGen α PL ℓ (N n) (M n)
-  have hc1 : Continuous fun y : ℝ => iteratedDeriv 1 (ℓ y) 0 :=
-    Hl.c1.comp (f := fun y : ℝ => (y, (0 : ℝ))) (continuous_id.prodMk continuous_const)
+  set G : ∀ n, Set (ΩcY (Fin (N n)) (Fin (M n)) Y) := fun n => goodGen α PL ℓ (N n) (M n)
+  have hc1 : Continuous fun y : Y => iteratedDeriv 1 (ℓ y) 0 :=
+    Hl.c1.comp (f := fun y : Y => (y, (0 : ℝ))) (continuous_id.prodMk continuous_const)
   have hG : Tendsto (fun n => (Pc (Fin (N n)) (Fin (M n)) PL).real (G n)ᶜ) atTop (𝓝 0) :=
     goodGen_tendsto hα (fun n => (D e₁).N_pos n) (D e₁).hNM hM hc1 hm4 hgp4
   -- Regularised flows `g e n ω` and stability bounds via `gfstab_genLoss_exists`
-  have hex : ∀ (e : Idx) n (ω : Ωc (Fin (N n)) (Fin (M n))),
+  have hex : ∀ (e : Idx) n (ω : ΩcY (Fin (N n)) (Fin (M n)) Y),
       ∃ w1 : ℝ → EuclideanSpace ℝ (Fin (M n)), w1 0 = 0 ∧
         (∀ t, HasDerivAt w1 (-GGenReg ℓ r e.ε e.δ (Xm ω) ω.1 (w1 t)) t) ∧
         (∀ t ∈ Icc 0 T, ‖w1 t‖ ≤ t * ‖GGen ℓ r (Xm ω) ω.1 0‖) ∧
@@ -1166,12 +1170,12 @@ theorem convexGen_core (hT : 0 < T) (hM : Tendsto M atTop atTop)
   choose g hg0 hgd hgb hgs hgv using hex
   have cg : ∀ e n ω, Continuous (g e n ω) := fun e n ω =>
     continuous_iff_continuousAt.2 fun t => (hgd e n ω t).continuousAt
-  have cgv : ∀ e n (ω : Ωc (Fin (N n)) (Fin (M n))),
+  have cgv : ∀ e n (ω : ΩcY (Fin (N n)) (Fin (M n)) Y),
       Continuous fun t => vGenReg ℓ e.δ (Xm ω) ω.1 (g e n ω t) := fun e n ω =>
     (contDiff_vGenReg Hl (δ := e.δ) (Xm ω) ω.1).continuous.comp (cg e n ω)
   have c0 : ∀ n ω, Continuous (γ n ω) := fun n ω =>
     continuous_iff_continuousAt.2 fun t => (hγ n ω).2 t |>.continuousAt
-  have c0v : ∀ n (ω : Ωc (Fin (N n)) (Fin (M n))),
+  have c0v : ∀ n (ω : ΩcY (Fin (N n)) (Fin (M n)) Y),
       Continuous fun t => vGen ℓ ω.1 (Xclm (Xm ω) (γ n ω t)) := fun n ω =>
     cont_vGen Hl ω.1 (c0 n ω)
   -- Uniform-in-`(n, ε, δ)` constants on `G n`
@@ -1335,7 +1339,7 @@ theorem convexGen_core (hT : 0 < T) (hM : Tendsto M atTop atTop)
     have e4 : (e₁.ε + e₁.δ) ^ 2 = 4 := by norm_num [e₁]
     rw [e4] at h3
     simp only [m₁]; linarith
-  have hbad : ∀ {S : ∀ n, Set (Ωc (Fin (N n)) (Fin (M n)))}, (∀ n, ∀ ω ∈ G n, ω ∉ S n) →
+  have hbad : ∀ {S : ∀ n, Set (ΩcY (Fin (N n)) (Fin (M n)) Y)}, (∀ n, ∀ ω ∈ G n, ω ∉ S n) →
       Tendsto (fun n => (Pc (Fin (N n)) (Fin (M n)) PL).real (S n)) atTop (𝓝 0) := fun {S} h =>
     squeeze_zero (fun _ => measureReal_nonneg)
       (fun n => measureReal_mono (show S n ⊆ (G n)ᶜ from fun ω hω hω' => h n ω hω' hω)) hG
@@ -1379,12 +1383,12 @@ include Hr in
 for any `UCW2 Φ`, `Φ(μ̂^L, μ̂^R)` at the unregularised gradient flow converges in probability to
 `lim_{ε,δ→0} lim_{K→∞} Φ(law^L_{ε,δ,K}, law^R_{ε,δ,K})`, and all limits exist. -/
 theorem convexGen_a (hT : 0 < T) (hM : Tendsto M atTop atTop)
-    (hm4 : Integrable (fun ξ : ℝ => ξ ^ 4) PL)
-    (hgp4 : Integrable (fun ξ : ℝ => (iteratedDeriv 1 (ℓ ξ) 0) ^ 4) PL)
+    (hm4 : Integrable (fun ξ : Y => ‖ξ‖ ^ 4) PL)
+    (hgp4 : Integrable (fun ξ : Y => (iteratedDeriv 1 (ℓ ξ) 0) ^ 4) PL)
     (D : CvxFamGen Hl r T α PL N M)
     {𝒜 : Type*} [MetricSpace 𝒜] [CompleteSpace 𝒜]
-    {Φ : Measure (ℝ × Tr2 T) → Measure (Tr2 T) → 𝒜} (hΦ : UCW2 Φ)
-    (γ : ∀ n, Ωc (Fin (N n)) (Fin (M n)) → ℝ → EuclideanSpace ℝ (Fin (M n)))
+    {Φ : Measure (Y × Tr2 T) → Measure (Tr2 T) → 𝒜} (hΦ : UCW2 Φ)
+    (γ : ∀ n, ΩcY (Fin (N n)) (Fin (M n)) Y → ℝ → EuclideanSpace ℝ (Fin (M n)))
     (hγ : ∀ n ω, IsGFGen ℓ r (Xm ω) ω.1 (γ n ω)) :
     ∃ (Le : Idx → 𝒜) (ℓ0 : 𝒜),
       (∀ e, Tendsto (fun K => Φ ((D e).lawL hT K) ((D e).lawR hT K)) atTop (𝓝 (Le e))) ∧
@@ -1398,17 +1402,17 @@ theorem convexGen_a (hT : 0 < T) (hM : Tendsto M atTop atTop)
   exact convexGen_core Hl Hr hT hM hm4 hgp4 D (fun n => obsΦ Φ n)
     (hΦ.ucObs (D e₁).N_pos (D e₁).M_pos)
     (fun e K => Φ ((D e).lawL hT K) ((D e).lawR hT K))
-    (fun e K τ hτ => (D e).fix hT hM (norm4 hm4) hΦ K hτ) γ hγ
+    (fun e K τ hτ => (D e).fix hT hM hm4 hΦ K hτ) γ hγ
 
 include Hr in
 /-- **`thm:convex` correlation functions for arbitrary smooth convex parametric losses `ℓ(y, z)`**:
 both `p⁻¹ w(t)·w(t')` and `n⁻¹ v(t)·v(t')` converge in `L²((0, T)²)` in probability to the iterated
 `(ε, δ, K)` limits of `bilLim (tens (μT T)) (rdW hT) Q^R` and `bilLim (tens (μT T)) (rdV hT) Q^L`. -/
 theorem convexGen_corr (hT : 0 < T) (hM : Tendsto M atTop atTop)
-    (hm4 : Integrable (fun ξ : ℝ => ξ ^ 4) PL)
-    (hgp4 : Integrable (fun ξ : ℝ => (iteratedDeriv 1 (ℓ ξ) 0) ^ 4) PL)
+    (hm4 : Integrable (fun ξ : Y => ‖ξ‖ ^ 4) PL)
+    (hgp4 : Integrable (fun ξ : Y => (iteratedDeriv 1 (ℓ ξ) 0) ^ 4) PL)
     (D : CvxFamGen Hl r T α PL N M)
-    (γ : ∀ n, Ωc (Fin (N n)) (Fin (M n)) → ℝ → EuclideanSpace ℝ (Fin (M n)))
+    (γ : ∀ n, ΩcY (Fin (N n)) (Fin (M n)) Y → ℝ → EuclideanSpace ℝ (Fin (M n)))
     (hγ : ∀ n ω, IsGFGen ℓ r (Xm ω) ω.1 (γ n ω)) :
     (∃ Le Cw, (∀ e, Tendsto (fun K => bilLim (tens (μT T)) (rdW hT) ((D e).S K).QR) atTop (𝓝 (Le e))) ∧
       Tendsto Le idxF (𝓝 Cw) ∧
@@ -1440,13 +1444,13 @@ theorem convexGen_corr (hT : 0 < T) (hM : Tendsto M atTop atTop)
       congr 1; ext ω; simp only [Set.mem_setOf_eq]
       have hc : Continuous fun x : Tr2 T => tens (μT T) x.1 x.1 := hBc.comp continuous_fst
       rw [integral_empM_vec _ hc]; rfl
-  · have hΘ : PLip (fun x : ℝ × Tr2 T => tens (μT T) x.2.2 x.2.2) ‖tens (μT T)‖ :=
-      PLip.comp_le (norm_nonneg _) hB (π := fun x : ℝ × Tr2 T => x.2.2)
+  · have hΘ : PLip (fun x : Y × Tr2 T => tens (μT T) x.2.2 x.2.2) ‖tens (μT T)‖ :=
+      PLip.comp_le (norm_nonneg _) hB (π := fun x : Y × Tr2 T => x.2.2)
         (fun x => (norm_snd_le x.2).trans (norm_snd_le x))
         fun x y => (norm_snd_le (x.2 - y.2)).trans (norm_snd_le (x - y))
     obtain ⟨Le, Cv, h1, h2, h3⟩ := convexGen_a Hl Hr hT hM hm4 hgp4 D (UCW2.intL (norm_nonneg _) hΘ) γ hγ
     refine ⟨Le, Cv, fun e => (h1 e).congr fun K => ?_, h2, fun τ hτ => (h3 τ hτ).congr fun n => ?_⟩
-    · have hc : Continuous fun x : ℝ × Tr2 T => tens (μT T) x.2.2 x.2.2 := hBc.comp continuous_snd.snd
+    · have hc : Continuous fun x : Y × Tr2 T => tens (μT T) x.2.2 x.2.2 := hBc.comp continuous_snd.snd
       have hc2 : Continuous fun y : EKg K => tens (μT T) (rdV hT y) (rdV hT y) :=
         hBc.comp (rdV hT).continuous_of_finiteDimensional
       rw [GalFamGen.lawL, integral_map (mapL hT).continuous.measurable.aemeasurable hc.aestronglyMeasurable,
@@ -1458,7 +1462,7 @@ theorem convexGen_corr (hT : 0 < T) (hM : Tendsto M atTop atTop)
       rfl
     · have : Nonempty (Fin (N n)) := ⟨⟨0, (D e₁).N_pos n⟩⟩
       congr 1; ext ω; simp only [Set.mem_setOf_eq]
-      have hc : Continuous fun x : ℝ × Tr2 T => tens (μT T) x.2.2 x.2.2 := hBc.comp continuous_snd.snd
+      have hc : Continuous fun x : Y × Tr2 T => tens (μT T) x.2.2 x.2.2 := hBc.comp continuous_snd.snd
       rw [integral_empM_vec _ hc]; rfl
 
 end MainGen
@@ -1526,7 +1530,9 @@ theorem convex_glmLogLoss_a {r : ℝ → ℝ} {L C₃ C₄ T α : ℝ} (Hr : Los
       le_rfl le_rfl
     exact ⟨w0, h0, hd0⟩
   choose γ hγ using hγ_ex
-  obtain ⟨Le, ℓ0, h1, h2, h3⟩ := convexGen_a glmLogLoss_genLossHyp Hr hT hM hm4 hgp4 D hΦ γ hγ
+  have hm4' : Integrable (fun ξ : ℝ => ‖ξ‖ ^ 4) PL := by
+    simpa only [Real.norm_eq_abs, pow_abs] using hm4.abs
+  obtain ⟨Le, ℓ0, h1, h2, h3⟩ := convexGen_a glmLogLoss_genLossHyp Hr hT hM hm4' hgp4 D hΦ γ hγ
   exact ⟨D, γ, hγ, Le, ℓ0, h1, h2, h3⟩
 
 end FrozenCGMT.BENRow

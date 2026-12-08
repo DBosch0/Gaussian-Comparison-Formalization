@@ -47,9 +47,9 @@ lemma one_congr (P P' : MProb ι κ K τ) (hS : P.S = P'.S) (h : ∀ r, P.rw r =
     rw [MProb.grad_apply, MProb.grad_apply, h r, hM]
     ring
   have hX : P.core.X (1, 0, g) = P'.core.X (1, 0, g) := by
-    refine (P'.stat_iff (1, 0, g) _).1 ?_
+    refine (P'.stat_iff (1, 0, g) (by rw [← hS]; exact P.cdata.X_dual _)).1 ?_
     rw [← hg]
-    exact (P.stat_iff (1, 0, g) _).2 rfl
+    exact (P.stat_iff (1, 0, g) (P.cdata.X_dual _)).2 rfl
   refine ⟨hX, ?_⟩
   have h1 := P.core.toData.hasFDerivAt_gradΩ (1, 0, g) (P.core.X (1, 0, g))
   have h2 := P'.core.toData.hasFDerivAt_gradΩ (1, 0, g) (P.core.X (1, 0, g))

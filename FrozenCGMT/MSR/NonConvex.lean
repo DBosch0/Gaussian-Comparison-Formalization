@@ -11,7 +11,8 @@
 * **`GDPop.nonconvex_corr`**: at `s = 1`, `|E p⁻¹Σ_j w_{t,j}w_{t',j} - Q_R[w_t, w_{t'}]| ≤ ((1+d)e^K - 1) n^{-1/2}` for
   `t, t' < M`, where `w` is the gradient descent trajectory (`GD.traj`).
 
-`GD` asks for polynomial growth of the fifth derivatives of `ℓ` and `r`. The paper only asks for `ℓ, r ∈ C⁴`.
+`GD` asks, as the paper does, for `ℓ, r ∈ C⁴` with bounded second to fourth derivatives (the rows are symmetrised,
+see `MSR/Row`).
 -/
 import FrozenCGMT.MSR.Start
 
@@ -45,10 +46,8 @@ lemma cont_gr_of {Y : Lay K} (R : Ξ → RowN K τ) (hok : ∀ ξ, (R ξ).Ok Y)
     Continuous fun q : Ξ × EuclideanSpace ℝ K => (R q.1).gr (Y.Pr q.2) := by
   have e : ∀ q : Ξ × EuclideanSpace ℝ K, (R q.1).gr (Y.Pr q.2) =
       B (Y.Pr q.2) + (R q.1).c + ∑ t, (R q.1).D 0 t (Y.Pr q.2 (p t)) • ev (d t) := fun q => by
-    have hz : ∀ t, Y.Pr q.2 (d t) = 0 := fun t => by
-      have := (hok q.1).d_zero q.2 t
-      rwa [hd] at this
-    simp only [RowN.gr, el, co_apply, hB, hp, hd, hz, zero_mul, zero_smul, add_zero]
+    rw [RowN.gr_primal fun t => (hok q.1).d_zero q.2 t, hB, hp, hd]
+    simp only [RowN.D_zero]
   simp_rw [e]
   have hP : Continuous fun q : Ξ × EuclideanSpace ℝ K => Y.Pr q.2 := Y.Pr.continuous.comp continuous_snd
   have h1 : ∀ t, Continuous fun q : Ξ × EuclideanSpace ℝ K => (R q.1).D 0 t (Y.Pr q.2 (p t)) := fun t =>
@@ -66,11 +65,8 @@ lemma cont_d_of {Y : Lay K} (R : Ξ → RowN K τ) (hok : ∀ ξ, (R ξ).Ok Y)
     Continuous fun q : Ξ × EuclideanSpace ℝ K => fderiv ℝ (R q.1).gr (Y.Pr q.2) := by
   have e : ∀ q : Ξ × EuclideanSpace ℝ K, fderiv ℝ (R q.1).gr (Y.Pr q.2) =
       B + ∑ t, (R q.1).D 1 t (Y.Pr q.2 (p t)) • up1 (co (p t)) (co (d t)) (ev (d t)) (ev (p t)) := fun q => by
-    have hz : ∀ t, Y.Pr q.2 (d t) = 0 := fun t => by
-      have := (hok q.1).d_zero q.2 t
-      rwa [hd] at this
-    rw [RowN.fderiv_gr]
-    simp only [el, RowN.A1, co_apply, hB, hp, hd, hz, zero_mul, zero_smul, add_zero]
+    rw [RowN.fderiv_gr_primal fun t => (hok q.1).d_zero q.2 t, hB]
+    simp only [RowN.A1, hp, hd]
   simp_rw [e]
   have hP : Continuous fun q : Ξ × EuclideanSpace ℝ K => Y.Pr q.2 := Y.Pr.continuous.comp continuous_snd
   have h2 : ∀ t, Continuous fun q : Ξ × EuclideanSpace ℝ K => (R q.1).D 1 t (Y.Pr q.2 (p t)) := fun t =>
@@ -82,8 +78,8 @@ lemma cont_d_of {Y : Lay K} (R : Ξ → RowN K τ) (hok : ∀ ξ, (R ξ).Ok Y)
 /-- `‖∇f(0)‖ ≤ ‖c‖ + Σ_t |φ_t(0)|`. -/
 lemma norm_gr0_le (R : RowN K τ) : ‖R.gr 0‖ ≤ ‖R.c‖ + ∑ t, |R.φ t 0| := by
   have e : R.gr 0 = R.c + ∑ t, R.φ t 0 • ev (R.d t) := by
-    have h0 : ∀ t, R.D 0 t = R.φ t := fun t => iteratedDeriv_zero
-    simp [RowN.gr, el, h0]
+    rw [RowN.gr_primal fun t => rfl]
+    simp
   rw [e]
   refine (norm_add_le _ _).trans (add_le_add_right ((norm_sum_le _ _).trans (sum_le_sum fun t _ => ?_)) _)
   rw [norm_smul, norm_ev, mul_one, Real.norm_eq_abs]
@@ -123,8 +119,8 @@ noncomputable def famL : RowFam ℝ (gdCols M).YL (Fin M) where
   hc₁ := by have := D.G.C_nonneg; positivity
   hB _ := (gdL M).norm_Js_le
   hbd y := by
-    obtain ⟨h1, h2, h3, h4⟩ := GD.bd_aff (D.G.hlp y) (D.G.bl y) (D.G.gl y) D.G.η 0 (by simp)
-    exact ⟨fun _ => h1, fun _ => h2, fun _ => h3, fun _ => h4⟩
+    obtain ⟨h1, h2, h3⟩ := GD.bd_aff (D.G.hlp y) (D.G.bl y) D.G.η 0 (by simp)
+    exact ⟨fun _ => h1, fun _ => h2, fun _ => h3⟩
   cont_gr := cont_gr_of (fun y => D.G.rows M (Sum.inl y)) (fun y => D.G.rows_ok (Sum.inl y))
     (B := (gdL M).Js) (p := fun t => (t.castSucc, Z)) (d := fun t => (t.castSucc, Fld.V))
     (fun _ => rfl) (fun _ => rfl) (fun _ => rfl) continuous_const fun t => by
@@ -152,8 +148,8 @@ noncomputable def famR : RowFam ℝ (gdCols M).YR (Fin M) where
   hc₁ := by have := D.G.C_nonneg; positivity
   hB _ := (gdR M).norm_Js_le
   hbd _ := by
-    obtain ⟨h1, h2, h3, h4⟩ := GD.bd_aff D.G.hrp D.G.br D.G.gr D.G.η 1 (by simp)
-    exact ⟨fun _ => h1, fun _ => h2, fun _ => h3, fun _ => h4⟩
+    obtain ⟨h1, h2, h3⟩ := GD.bd_aff D.G.hrp D.G.br D.G.η 1 (by simp)
+    exact ⟨fun _ => h1, fun _ => h2, fun _ => h3⟩
   cont_gr := cont_gr_of (fun w => D.G.rows M (Sum.inr w)) (fun w => D.G.rows_ok (Sum.inr w))
     (B := (gdR M).Js) (p := fun t => (t.castSucc, Zh)) (d := fun t => (t.castSucc, U))
     (fun _ => rfl) (fun _ => rfl) (fun _ => rfl)
@@ -261,8 +257,6 @@ noncomputable def at_ (ξ : ι → ℝ) (ς : κ → ℝ) : GD ι κ where
   hrp := D.G.hrp
   bl i := D.G.bl (ξ i)
   br := D.G.br
-  gl i := D.G.gl (ξ i)
-  gr := D.G.gr
 
 /-- The good event for the `L`-inputs. -/
 def GoodL (Q : Consts ι κ) (d : ℝ) (ξ : ι → ℝ) : Prop :=
@@ -321,7 +315,7 @@ theorem nonconvex_order (hM : 0 < M) {Q : Consts ι κ} (hα : Q.α = D.α)
 /-- The stationary point of the path is that of the MSR action of `GD`. -/
 lemma X_path (ξ : ι → ℝ) (ς : κ → ℝ) (σ ρ : ℝ) (g : Fin (NC ι κ (GK M) + 1) → ℝ) :
     (D.path M ξ ς).core.X (σ, ρ, g) = (D.at_ ξ ς).xs (D.fp M) σ ρ g := by
-  refine (((D.path M ξ ς).stat_iff (σ, ρ, g) _).1 ?_).symm
+  refine (((D.path M ξ ς).stat_iff (σ, ρ, g) (((D.at_ ξ ς).prob (D.fp M)).cdata.X_dual _)).1 ?_).symm
   have h := ((D.at_ ξ ς).prob (D.fp M)).cdata.gradΩ_X (σ, ρ, g)
   rw [← h]
   ext ⟨r, a⟩

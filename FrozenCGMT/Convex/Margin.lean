@@ -163,7 +163,7 @@ theorem opBM_tendsto {α : ℝ} (hα : 0 < α) (N M : ℕ → ℕ) (hNM : ∀ n,
     (hM : Tendsto M atTop atTop) (PY : Measure Bool) [IsProbabilityMeasure PY] :
     Tendsto (fun n => (PMarg (Fin (N n)) (Fin (M n)) PY).real {ω | ¬ OpB (XmM ω) (Real.sqrt α + 2)})
       atTop (𝓝 0) := by
-  have h0 := opB_tendsto hα N M hNM hM (Measure.dirac 0)
+  have h0 := opB_tendsto hα N M hNM hM (Measure.dirac (0:ℝ))
   refine h0.congr fun n => ?_
   have hset : {ω : Ωm (Fin (N n)) (Fin (M n)) | ¬ OpB (XmM ω) (Real.sqrt α + 2)} =
       toZeroΩ ⁻¹' {ω : Ωc (Fin (N n)) (Fin (M n)) | ¬ OpB (Xm ω) (Real.sqrt α + 2)} := by

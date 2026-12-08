@@ -90,8 +90,7 @@ lemma RowFam.norm_fderiv_sol_le {Y : Lay K} {F : RowFam E Y τ} {C : ℝ} (hF : 
     have hP : ContDiff ℝ 1 fun q : E × EK => Y.Pr q.2 := Y.Pr.contDiff.comp contDiff_snd
     exact (contDiff_const.add hF.hcd).add ((mclm S).contDiff.comp hP)
   have hΓ0 : ∀ ξ', Γ (ξ', F.sol ξ' S z) = 0 := fun ξ' => by
-    have hspec := ((F.cdata ξ' hS z).stat_iff F.cH_nonneg (F.fderiv_le ξ') RowFam.θ1
-      (fun x y hy => (F.ok ξ').lin x y hy) (F.sol ξ' S z)).2 (F.X_data hS ξ' z).symm
+    have hspec := ((F.cdata ξ' hS z).stat_iff RowFam.θ1 (F.Pr_sol hS ξ' z)).2 (F.X_data hS ξ' z).symm
     rw [F.grad_data ξ' hS z] at hspec
     simp only [RowFam.θ1, zero_mul, zero_smul, sum_const_zero, zero_add, one_mul, one_pow, one_smul] at hspec
     have hPr := F.Pr_sol hS ξ' z
@@ -751,17 +750,15 @@ lemma GDPop.rowFamC1_L (D : GDPop) (M : ℕ) {Cy : ℝ} (hCy : 0 ≤ Cy)
         (D.G.rows_ok (Sum.inl q.1)).d_zero q.2 t
       have hc : (D.G.rows M (Sum.inl q.1)).c = 0 := rfl
       show (D.G.rows M (Sum.inl q.1)).gr ((gdCols M).YL.Pr q.2) = _
-      simp only [RowN.gr, el, co_apply, hc, add_zero]
+      rw [RowN.gr_primal fun t => hz t, hc, add_zero]
       congr 1
       refine Finset.sum_congr rfl fun t _ => ?_
-      have h0 : (D.G.rows M (Sum.inl q.1)).D 0 t ((gdCols M).YL.Pr q.2 (t.castSucc, Z)) =
+      have h0 : (D.G.rows M (Sum.inl q.1)).φ t ((gdCols M).YL.Pr q.2 (t.castSucc, Z)) =
           D.G.η * D.G.lp q.1 ((gdCols M).YL.Pr q.2 (t.castSucc, Z)) := by
-        unfold RowN.D; rw [iteratedDeriv_zero]
         show D.G.η * D.G.lp q.1 _ - 0 * _ = _; ring
-      have hz' : ((gdCols M).YL.Pr q.2) ((D.G.rows M (Sum.inl q.1)).d t) = 0 := hz t
       have hp' : (D.G.rows M (Sum.inl q.1)).p t = (t.castSucc, Z) := rfl
       have hd' : (D.G.rows M (Sum.inl q.1)).d t = (t.castSucc, Fld.V) := rfl
-      rw [hz', hp', hd', zero_mul, zero_smul, add_zero, h0]
+      rw [hp', hd', h0]
     simp_rw [e]
     have hP : ContDiff ℝ 1 fun q : ℝ × EuclideanSpace ℝ (GK M) => (gdCols M).YL.Pr q.2 :=
       (gdCols M).YL.Pr.contDiff.comp contDiff_snd
@@ -779,17 +776,15 @@ lemma GDPop.rowFamC1_L (D : GDPop) (M : ℕ) {Cy : ℝ} (hCy : 0 ≤ Cy)
         (D.G.rows_ok (Sum.inl y')).d_zero v t
       have hc : (D.G.rows M (Sum.inl y')).c = 0 := rfl
       show (D.G.rows M (Sum.inl y')).gr ((gdCols M).YL.Pr v) = _
-      simp only [RowN.gr, el, co_apply, hc, add_zero]
+      rw [RowN.gr_primal fun t => hz t, hc, add_zero]
       congr 1
       refine Finset.sum_congr rfl fun t _ => ?_
-      have h0 : (D.G.rows M (Sum.inl y')).D 0 t ((gdCols M).YL.Pr v (t.castSucc, Z)) =
+      have h0 : (D.G.rows M (Sum.inl y')).φ t ((gdCols M).YL.Pr v (t.castSucc, Z)) =
           D.G.η * D.G.lp y' ((gdCols M).YL.Pr v (t.castSucc, Z)) := by
-        unfold RowN.D; rw [iteratedDeriv_zero]
         show D.G.η * D.G.lp y' _ - 0 * _ = _; ring
-      have hz' : ((gdCols M).YL.Pr v) ((D.G.rows M (Sum.inl y')).d t) = 0 := hz t
       have hp' : (D.G.rows M (Sum.inl y')).p t = (t.castSucc, Z) := rfl
       have hd' : (D.G.rows M (Sum.inl y')).d t = (t.castSucc, Fld.V) := rfl
-      rw [hz', hp', hd', zero_mul, zero_smul, add_zero, h0]
+      rw [hp', hd', h0]
     rw [e]
     have hd_sum : HasDerivAt
         (fun y' : ℝ => (gdL M).Js ((gdCols M).YL.Pr v) +
@@ -836,17 +831,15 @@ lemma GDPop.rowFamC1_R (D : GDPop) (M : ℕ) : RowFamC1 (D.famR M) 1 where
       have hc : (D.G.rows M (Sum.inr q.1)).c = (-q.1) • ev ((Fin.last M, U) : GK M) := by
         show (-(D.G.w0 q.1)) • ev ((Fin.last M, U) : GK M) = _; rw [D.hw0]; rfl
       show (D.G.rows M (Sum.inr q.1)).gr ((gdCols M).YR.Pr q.2) = _
-      simp only [RowN.gr, el, co_apply, hc]
+      rw [RowN.gr_primal fun t => hz t, hc]
       congr 1
       refine Finset.sum_congr rfl fun t _ => ?_
-      have h0 : (D.G.rows M (Sum.inr q.1)).D 0 t ((gdCols M).YR.Pr q.2 (t.castSucc, Zh)) =
+      have h0 : (D.G.rows M (Sum.inr q.1)).φ t ((gdCols M).YR.Pr q.2 (t.castSucc, Zh)) =
           D.G.η * D.G.rp ((gdCols M).YR.Pr q.2 (t.castSucc, Zh)) - (gdCols M).YR.Pr q.2 (t.castSucc, Zh) := by
-        unfold RowN.D; rw [iteratedDeriv_zero]
         show D.G.η * D.G.rp _ - 1 * _ = _; ring
-      have hz' : ((gdCols M).YR.Pr q.2) ((D.G.rows M (Sum.inr q.1)).d t) = 0 := hz t
       have hp' : (D.G.rows M (Sum.inr q.1)).p t = (t.castSucc, Zh) := rfl
       have hd' : (D.G.rows M (Sum.inr q.1)).d t = (t.castSucc, U) := rfl
-      rw [hz', hp', hd', zero_mul, zero_smul, add_zero, h0]
+      rw [hp', hd', h0]
     simp_rw [e]
     have hP : ContDiff ℝ 1 fun q : ℝ × EuclideanSpace ℝ (GK M) => (gdCols M).YR.Pr q.2 :=
       (gdCols M).YR.Pr.contDiff.comp contDiff_snd
@@ -870,23 +863,18 @@ lemma GDPop.rowFamC1_R (D : GDPop) (M : ℕ) : RowFamC1 (D.famR M) 1 where
       have hc : (D.G.rows M (Sum.inr w')).c = (-w') • ev ((Fin.last M, U) : GK M) := by
         show (-(D.G.w0 w')) • ev ((Fin.last M, U) : GK M) = _; rw [D.hw0]; rfl
       show (D.G.rows M (Sum.inr w')).gr ((gdCols M).YR.Pr v) = _
-      simp only [RowN.gr, el, co_apply, hc]
-      have hs : ∑ t : Fin M, (((D.G.rows M (Sum.inr w')).D 0 t ((gdCols M).YR.Pr v ((D.G.rows M (Sum.inr w')).p t)) •
-          ev ((D.G.rows M (Sum.inr w')).d t) +
-          ((gdCols M).YR.Pr v ((D.G.rows M (Sum.inr w')).d t) *
-            (D.G.rows M (Sum.inr w')).D 1 t ((gdCols M).YR.Pr v ((D.G.rows M (Sum.inr w')).p t))) •
-          ev ((D.G.rows M (Sum.inr w')).p t))) =
+      rw [RowN.gr_primal fun t => hz t, hc]
+      have hs : ∑ t : Fin M, (D.G.rows M (Sum.inr w')).φ t ((gdCols M).YR.Pr v ((D.G.rows M (Sum.inr w')).p t)) •
+          ev ((D.G.rows M (Sum.inr w')).d t) =
           ∑ t : Fin M, (D.G.η * D.G.rp ((gdCols M).YR.Pr v (t.castSucc, Zh)) -
             (gdCols M).YR.Pr v (t.castSucc, Zh)) • ev ((t.castSucc, U) : GK M) := by
         refine Finset.sum_congr rfl fun t _ => ?_
-        have h0 : (D.G.rows M (Sum.inr w')).D 0 t ((gdCols M).YR.Pr v (t.castSucc, Zh)) =
+        have h0 : (D.G.rows M (Sum.inr w')).φ t ((gdCols M).YR.Pr v (t.castSucc, Zh)) =
             D.G.η * D.G.rp ((gdCols M).YR.Pr v (t.castSucc, Zh)) - (gdCols M).YR.Pr v (t.castSucc, Zh) := by
-          unfold RowN.D; rw [iteratedDeriv_zero]
           show D.G.η * D.G.rp _ - 1 * _ = _; ring
-        have hz' : ((gdCols M).YR.Pr v) ((D.G.rows M (Sum.inr w')).d t) = 0 := hz t
         have hp' : (D.G.rows M (Sum.inr w')).p t = (t.castSucc, Zh) := rfl
         have hd' : (D.G.rows M (Sum.inr w')).d t = (t.castSucc, U) := rfl
-        rw [hz', hp', hd', zero_mul, zero_smul, add_zero, h0]
+        rw [hp', hd', h0]
       have hB : (D.G.rows M (Sum.inr w')).B = (gdR M).Js := rfl
       rw [hB, hs]; abel
     rw [e]

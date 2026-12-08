@@ -43,7 +43,7 @@ lemma Lay.Js_symm (Y : Lay K) (v w : EuclideanSpace ℝ K) : ⟪Y.Js v, w⟫ = �
 
 /-- The row function (see the module docstring). -/
 noncomputable def Lay.row (Y : Lay K) (c : EuclideanSpace ℝ K) (φ : τ → ℝ → ℝ) (p d : τ → K)
-    (hφ : ∀ t, ContDiff ℝ 4 (φ t)) : RowN K τ where
+    (hφ : ∀ t, ContDiff ℝ 3 (φ t)) : RowN K τ where
   B := Y.Js
   c := c
   φ := φ
@@ -52,27 +52,18 @@ noncomputable def Lay.row (Y : Lay K) (c : EuclideanSpace ℝ K) (φ : τ → �
   symB := Y.Js_symm
   hφ := hφ
 
-/-- The coordinates of a row gradient. -/
-lemma RowN.gr_apply (R : RowN K τ) (y : EuclideanSpace ℝ K) (a : K) :
-    R.gr y a = R.B y a + R.c a + ∑ t, ((if a = R.d t then R.φ t (y (R.p t)) else 0) +
-      y (R.d t) * R.D 1 t (y (R.p t)) * (if a = R.p t then 1 else 0)) := by
-  have h0 : ∀ t, R.D 0 t = R.φ t := fun t => iteratedDeriv_zero
-  simp only [RowN.gr, PiLp.add_apply, WithLp.ofLp_sum, Finset.sum_apply, el, PiLp.smul_apply, smul_eq_mul, ev_apply,
-    co_apply, h0]
+/-- At a primal point, only the dual coordinates `d t` see `φ`. -/
+lemma RowN.gr_apply' (R : RowN K τ) {y : EuclideanSpace ℝ K} (hy : ∀ t, y (R.d t) = 0) (a : K) :
+    R.gr y a = R.B y a + R.c a + ∑ t, if a = R.d t then R.φ t (y (R.p t)) else 0 := by
+  rw [RowN.gr_primal hy]
+  simp only [PiLp.add_apply, WithLp.ofLp_sum, Finset.sum_apply, PiLp.smul_apply, smul_eq_mul, ev_apply]
   congr 1
   refine sum_congr rfl fun t _ => ?_
   split_ifs <;> ring
 
-/-- At a primal point, only the dual coordinates `d t` see `φ`. -/
-lemma RowN.gr_apply' (R : RowN K τ) {y : EuclideanSpace ℝ K} (hy : ∀ t, y (R.d t) = 0) (a : K) :
-    R.gr y a = R.B y a + R.c a + ∑ t, if a = R.d t then R.φ t (y (R.p t)) else 0 := by
-  rw [R.gr_apply]
-  congr 1
-  exact sum_congr rfl fun t _ => by rw [hy t]; ring
-
 /-- **A row is causal if every `φ_t` maps a primal column to a strictly later equation.** -/
 theorem Lay.row_ok (Y : Lay K) {c : EuclideanSpace ℝ K} {φ : τ → ℝ → ℝ} {p d : τ → K}
-    (hφ : ∀ t, ContDiff ℝ 4 (φ t)) (hp : ∀ t, Y.prim (p t) = true) (hd : ∀ t, Y.prim (d t) = false)
+    (hφ : ∀ t, ContDiff ℝ 3 (φ t)) (hp : ∀ t, Y.prim (p t) = true) (hd : ∀ t, Y.prim (d t) = false)
     (hc : Y.Pr c = 0) (hl : ∀ t, Y.lev (p t) < Y.lev (d t)) : (Y.row c φ p d hφ).Ok Y where
   hp := hp
   hd := hd
@@ -285,29 +276,25 @@ lemma mem_Zh {M : ℕ} (t : Fin M) : ((t.castSucc, Zh) : GK M) ∈ (gdCols M).A 
 /-! ### Gradient descent -/
 
 /-- The data of gradient descent: `lp i = ℓ'(·; y_i)`, `rp = r'`, the step size `η` and the start `w₀`.
-The hypotheses are bounds on the second to fourth derivatives of `ℓ` and `r`, and polynomial growth of the fifth. -/
+The hypotheses are those of the paper: `ℓ(·; y_i), r ∈ C⁴` with bounded second to fourth derivatives. -/
 structure GD (ι κ : Type*) where
   η : ℝ
   lp : ι → ℝ → ℝ
   rp : ℝ → ℝ
   w0 : κ → ℝ
   C : ℝ
-  hlp : ∀ i, ContDiff ℝ 4 (lp i)
-  hrp : ContDiff ℝ 4 rp
+  hlp : ∀ i, ContDiff ℝ 3 (lp i)
+  hrp : ContDiff ℝ 3 rp
   bl : ∀ i, ∀ k ∈ ({1, 2, 3} : Finset ℕ), ∀ x, |iteratedDeriv k (lp i) x| ≤ C
   br : ∀ k ∈ ({1, 2, 3} : Finset ℕ), ∀ x, |iteratedDeriv k rp x| ≤ C
-  gl : ∀ i, PolyGrowth (iteratedDeriv 4 (lp i))
-  gr : PolyGrowth (iteratedDeriv 4 rp)
 
 /-- The derivatives of `ηf(x) - bx`. -/
-lemma iter_aff {f : ℝ → ℝ} (hf : ContDiff ℝ 4 f) (η b : ℝ) :
+lemma iter_aff {f : ℝ → ℝ} (hf : ContDiff ℝ 3 f) (η b : ℝ) :
     (∀ x, iteratedDeriv 1 (fun x => η * f x - b * x) x = η * iteratedDeriv 1 f x - b) ∧
-    ∀ k, k ≤ 2 → ∀ x, iteratedDeriv (k + 2) (fun x => η * f x - b * x) x = η * iteratedDeriv (k + 2) f x := by
+    ∀ k, k ≤ 1 → ∀ x, iteratedDeriv (k + 2) (fun x => η * f x - b * x) x = η * iteratedDeriv (k + 2) f x := by
   have hd : Differentiable ℝ f := hf.differentiable (by norm_num)
-  have hf' : ContDiff ℝ (3 + 1) f := hf
-  have h3 : ContDiff ℝ 3 (deriv f) := (contDiff_succ_iff_deriv.1 hf').2.2
-  have h3' : ContDiff ℝ (2 + 1) (deriv f) := h3
-  have h2 : ContDiff ℝ 2 (deriv (deriv f)) := (contDiff_succ_iff_deriv.1 h3').2.2
+  have hf' : ContDiff ℝ (2 + 1) f := hf
+  have h3 : ContDiff ℝ 2 (deriv f) := (contDiff_succ_iff_deriv.1 hf').2.2
   have e1 : deriv (fun x => η * f x - b * x) = fun x => η * deriv f x - b := by
     funext x
     have h := ((hd x).hasDerivAt.const_mul η).sub ((hasDerivAt_id x).const_mul b)
@@ -347,14 +334,13 @@ lemma rows_ok (r : ι ⊕ κ) : (G.rows M r).Ok ((gdCols M).side r) := by
     · simp [gdR]
 
 omit [Fintype ι] [Fintype κ] [DecidableEq ι] [DecidableEq κ] in
-lemma bd_aff {f : ℝ → ℝ} (hf : ContDiff ℝ 4 f) {C : ℝ} (hb : ∀ k ∈ ({1, 2, 3} : Finset ℕ), ∀ x,
-    |iteratedDeriv k f x| ≤ C) (hg : PolyGrowth (iteratedDeriv 4 f)) (η b : ℝ) (hb1 : |b| ≤ 1) :
+lemma bd_aff {f : ℝ → ℝ} (hf : ContDiff ℝ 3 f) {C : ℝ} (hb : ∀ k ∈ ({1, 2, 3} : Finset ℕ), ∀ x,
+    |iteratedDeriv k f x| ≤ C) (η b : ℝ) (hb1 : |b| ≤ 1) :
     (∀ x, |iteratedDeriv 1 (fun x => η * f x - b * x) x| ≤ |η| * C + 1) ∧
     (∀ x, |iteratedDeriv 2 (fun x => η * f x - b * x) x| ≤ |η| * C) ∧
-    (∀ x, |iteratedDeriv 3 (fun x => η * f x - b * x) x| ≤ |η| * C) ∧
-    PolyGrowth (iteratedDeriv 4 fun x => η * f x - b * x) := by
+    (∀ x, |iteratedDeriv 3 (fun x => η * f x - b * x) x| ≤ |η| * C) := by
   obtain ⟨h1, h2⟩ := iter_aff hf η b
-  refine ⟨fun x => ?_, fun x => ?_, fun x => ?_, ?_⟩
+  refine ⟨fun x => ?_, fun x => ?_, fun x => ?_⟩
   · rw [h1]
     refine (abs_sub _ _).trans (add_le_add ?_ hb1)
     rw [abs_mul]
@@ -363,10 +349,6 @@ lemma bd_aff {f : ℝ → ℝ} (hf : ContDiff ℝ 4 f) {C : ℝ} (hb : ∀ k ∈
     exact mul_le_mul_of_nonneg_left (hb 2 (by simp) x) (abs_nonneg _)
   · rw [h2 1 (by norm_num), abs_mul]
     exact mul_le_mul_of_nonneg_left (hb 3 (by simp) x) (abs_nonneg _)
-  · have e : iteratedDeriv 4 (fun x => η * f x - b * x) = fun x => η * iteratedDeriv 4 f x :=
-      funext fun x => h2 2 le_rfl x
-    rw [e]
-    exact hg.const_mul η
 
 omit [Fintype ι] [Fintype κ] [DecidableEq ι] [DecidableEq κ] in
 lemma C_nonneg : 0 ≤ G.C := (abs_nonneg _).trans (G.br 1 (by simp) 0)
@@ -389,10 +371,10 @@ noncomputable def prob (V : KP (gdCols M)) : MProb ι κ (GK M) (Fin M) where
     · exact (gdR M).norm_Js_le
   hbd r := by
     rcases r with i | j
-    · obtain ⟨h1, h2, h3, h4⟩ := bd_aff (G.hlp i) (G.bl i) (G.gl i) G.η 0 (by simp)
-      exact ⟨fun _ => h1, fun _ => h2, fun _ => h3, fun _ => h4⟩
-    · obtain ⟨h1, h2, h3, h4⟩ := bd_aff G.hrp G.br G.gr G.η 1 (by simp)
-      exact ⟨fun _ => h1, fun _ => h2, fun _ => h3, fun _ => h4⟩
+    · obtain ⟨h1, h2, h3⟩ := bd_aff (G.hlp i) (G.bl i) G.η 0 (by simp)
+      exact ⟨fun _ => h1, fun _ => h2, fun _ => h3⟩
+    · obtain ⟨h1, h2, h3⟩ := bd_aff G.hrp G.br G.η 1 (by simp)
+      exact ⟨fun _ => h1, fun _ => h2, fun _ => h3⟩
 
 /-! ### The recursion -/
 
@@ -420,7 +402,7 @@ theorem dual_zero (r : ι ⊕ κ) (a : GK M) (h : ((gdCols M).side r).prim a = f
 lemma stat (r : ι ⊕ κ) (a : GK M) :
     σ * (∑ c, g c • (G.prob V).Mc c) (G.xs V σ ρ g) (r, a) + ρ * (G.prob V).psi g r a +
       (G.rows M r).gr (rowL r (G.xs V σ ρ g)) a - ρ ^ 2 * ∑ b, (G.prob V).Ab r a b * G.xs V σ ρ g (r, b) = 0 := by
-  have h : (G.prob V).data.gradΩ (σ, ρ, g) (G.xs V σ ρ g) = 0 := ((G.prob V).stat_iff _ _).2 rfl
+  have h : (G.prob V).data.gradΩ (σ, ρ, g) (G.xs V σ ρ g) = 0 := ((G.prob V).stat_iff _ ((G.prob V).cdata.X_dual _)).2 rfl
   have h' := (G.prob V).grad_apply σ ρ g (G.xs V σ ρ g) r a
   rw [h] at h'
   exact h'.symm

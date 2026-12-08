@@ -39,41 +39,45 @@ theorem mp_comp {D : ℕ} {τ : Type*} [Fintype τ] {e : τ → Fin D} (he : Fun
 
 variable (ι κ : Type*) [Fintype ι] [Fintype κ]
 
-/-- Labels and Gaussian matrix. -/
-abbrev Ωc := (ι → ℝ) × (ι × κ → ℝ)
+/-- Labels in a space `Y` and Gaussian matrix. -/
+abbrev ΩcY (Y : Type*) := (ι → Y) × (ι × κ → ℝ)
+
+/-- Real labels and Gaussian matrix. -/
+abbrev Ωc := ΩcY ι κ ℝ
 
 /-- Their law. -/
-noncomputable abbrev Pc (PL : Measure ℝ) : Measure (Ωc ι κ) :=
+noncomputable abbrev Pc {Y : Type*} [MeasurableSpace Y] (PL : Measure Y) : Measure (ΩcY ι κ Y) :=
   (Measure.pi fun _ : ι => PL).prod (Measure.pi fun _ : ι × κ => gaussianReal 0 1)
 
-variable {ι κ}
+variable {ι κ} {Y : Type*}
 
 /-- `X = G/√p`. -/
-noncomputable def Xm (ω : Ωc ι κ) (i : ι) (j : κ) : ℝ := (Real.sqrt (Fintype.card κ))⁻¹ * ω.2 (i, j)
+noncomputable def Xm (ω : ΩcY ι κ Y) (i : ι) (j : κ) : ℝ := (Real.sqrt (Fintype.card κ))⁻¹ * ω.2 (i, j)
 
 section Space
 
 variable {K : Type*} [Fintype K] [DecidableEq K] [DecidableEq ι] [DecidableEq κ]
+  [TopologicalSpace Y] [MeasurableSpace Y] [BorelSpace Y] [SecondCountableTopology Y]
 
 /-- The labels and the matrix of a point of the Gaussian space of the model. -/
-noncomputable def Tm (ω : ((ι → ℝ) × (κ → Unit)) × (Fin (NC ι κ K + 1) → ℝ)) : Ωc ι κ :=
+noncomputable def Tm (ω : ((ι → Y) × (κ → Unit)) × (Fin (NC ι κ K + 1) → ℝ)) : ΩcY ι κ Y :=
   (ω.1.1, fun ij => ω.2 (eC.symm (Sum.inl ij)))
 
 /-- A section of `Tm`: the source coordinates are `0`. -/
-noncomputable def Sm (ω : Ωc ι κ) : ((ι → ℝ) × (κ → Unit)) × (Fin (NC ι κ K + 1) → ℝ) :=
+noncomputable def Sm (ω : ΩcY ι κ Y) : ((ι → Y) × (κ → Unit)) × (Fin (NC ι κ K + 1) → ℝ) :=
   ((ω.1, fun _ => ()), fun c => Sum.elim ω.2 (fun _ => 0) (eC c))
 
-lemma continuous_Sm : Continuous (Sm (ι := ι) (κ := κ) (K := K)) := by
+lemma continuous_Sm : Continuous (Sm (ι := ι) (κ := κ) (K := K) (Y := Y)) := by
   refine (continuous_fst.prodMk continuous_const).prodMk (continuous_pi fun c => ?_)
   rcases h : (eC (ι := ι) (κ := κ) (K := K) c) with ij | l
   · simp only [Sum.elim_inl]; exact (continuous_apply ij).comp continuous_snd
   · simp only [Sum.elim_inr]; exact continuous_const
 
-theorem mp_T (PL : Measure ℝ) [IsProbabilityMeasure PL] :
-    MeasurePreserving (Tm (ι := ι) (κ := κ) (K := K))
+theorem mp_T (PL : Measure Y) [IsProbabilityMeasure PL] :
+    MeasurePreserving (Tm (ι := ι) (κ := κ) (K := K) (Y := Y))
       (((Measure.pi fun _ : ι => PL).prod (Measure.pi fun _ : κ => Measure.dirac ())).prod
         (gaussPi (NC ι κ K + 1))) (Pc ι κ PL) := by
-  have h1 : MeasurePreserving (Prod.fst : (ι → ℝ) × (κ → Unit) → (ι → ℝ))
+  have h1 : MeasurePreserving (Prod.fst : (ι → Y) × (κ → Unit) → (ι → Y))
       ((Measure.pi fun _ : ι => PL).prod (Measure.pi fun _ : κ => Measure.dirac ()))
       (Measure.pi fun _ : ι => PL) := measurePreserving_fst
   have h2 := mp_comp (e := fun ij : ι × κ => (eC (ι := ι) (κ := κ) (K := K)).symm (Sum.inl ij))
@@ -81,13 +85,13 @@ theorem mp_T (PL : Measure ℝ) [IsProbabilityMeasure PL] :
   exact h1.prod h2
 
 /-- **Transfer of events**: for a continuous `Z` that only depends on the labels and the matrix. -/
-theorem transfer (PL : Measure ℝ) [IsProbabilityMeasure PL]
-    {Z : ((ι → ℝ) × (κ → Unit)) × (Fin (NC ι κ K + 1) → ℝ) → ℝ} (hZ : Continuous Z)
+theorem transfer (PL : Measure Y) [IsProbabilityMeasure PL]
+    {Z : ((ι → Y) × (κ → Unit)) × (Fin (NC ι κ K + 1) → ℝ) → ℝ} (hZ : Continuous Z)
     (hinv : ∀ ω, Z (Sm (Tm ω)) = Z ω) (c t : ℝ) :
     Pc ι κ PL {ω | t ≤ |Z (Sm ω) - c|} =
       (((Measure.pi fun _ : ι => PL).prod (Measure.pi fun _ : κ => Measure.dirac ())).prod
         (gaussPi (NC ι κ K + 1))) {ω | t ≤ |Z ω - c|} := by
-  have hm : MeasurableSet {ω : Ωc ι κ | t ≤ |Z (Sm ω) - c|} :=
+  have hm : MeasurableSet {ω : ΩcY ι κ Y | t ≤ |Z (Sm ω) - c|} :=
     (isClosed_le continuous_const ((hZ.comp continuous_Sm).sub continuous_const).abs).measurableSet
   rw [← (mp_T (K := K) PL).measure_preimage hm.nullMeasurableSet]
   congr 1
@@ -127,15 +131,16 @@ variable [DecidableEq ι] [DecidableEq κ] {Kg : ℕ}
 local notation "Ib" => Fin Kg ⊕ Fin Kg
 local notation "EB" => EuclideanSpace ℝ (Fin Kg ⊕ Fin Kg)
 
-variable {Q : Est.Consts ι κ} {FL : RowSide ℝ (Fin Kg ⊕ Fin Kg)} {FR : RowSide Unit (Fin Kg ⊕ Fin Kg)}
-  {PL : Measure ℝ} {PR : Measure Unit} (S : PopSol Q FL FR PL PR) (H : PopHyp Q FL FR PL PR)
+variable [TopologicalSpace Y] [MeasurableSpace Y] [BorelSpace Y] [SecondCountableTopology Y]
+  {Q : Est.Consts ι κ} {FL : RowSide Y (Fin Kg ⊕ Fin Kg)} {FR : RowSide Unit (Fin Kg ⊕ Fin Kg)}
+  {PL : Measure Y} {PR : Measure Unit} (S : PopSol Q FL FR PL PR) (H : PopHyp Q FL FR PL PR)
 
 /-- The saddle of the model at `s = 1`. -/
-noncomputable def sad (ω : ((ι → ℝ) × (κ → Unit)) × (Fin (NC ι κ (Fin Kg ⊕ Fin Kg) + 1) → ℝ)) :
+noncomputable def sad (ω : ((ι → Y) × (κ → Unit)) × (Fin (NC ι κ (Fin Kg ⊕ Fin Kg) + 1) → ℝ)) :
     EuclideanSpace ℝ ((ι ⊕ κ) × (Fin Kg ⊕ Fin Kg)) :=
   (S.mdl H ω.1.1 ω.1.2).X (Frozen.Core.thS 1 ω.2)
 
-lemma sad_inv (ω : ((ι → ℝ) × (κ → Unit)) × (Fin (NC ι κ (Fin Kg ⊕ Fin Kg) + 1) → ℝ)) :
+lemma sad_inv (ω : ((ι → Y) × (κ → Unit)) × (Fin (NC ι κ (Fin Kg ⊕ Fin Kg) + 1) → ℝ)) :
     sad S H (Sm (Tm ω)) = sad S H ω := by
   have e1 : (Sm (Tm ω)).1 = ω.1 := Prod.ext rfl (funext fun _ => rfl)
   unfold sad
@@ -150,7 +155,7 @@ lemma sad_inv (ω : ((ι → ℝ) × (κ → Unit)) × (Fin (NC ι κ (Fin Kg �
     simp [RowData.Mc, h]
 
 /-- **The saddle at `s = 1` solves the row equations of the Galerkin problem.** -/
-theorem crit_model (ω : ((ι → ℝ) × (κ → Unit)) × (Fin (NC ι κ (Fin Kg ⊕ Fin Kg) + 1) → ℝ)) :
+theorem crit_model (ω : ((ι → Y) × (κ → Unit)) × (Fin (NC ι κ (Fin Kg ⊕ Fin Kg) + 1) → ℝ)) :
     Crit (Xm (Tm ω)) (fun i => FL.g (ω.1.1 i)) (FR.g ()) (fun i => rowL (Sum.inl i) (sad S H ω))
       (fun j => rowL (Sum.inr j) (sad S H ω)) := by
   set z := sad S H ω
@@ -242,7 +247,7 @@ lemma opB_of_unit {n p : ℕ} (X : Fin n → Fin p → ℝ) {s : ℝ} (hs : 0 �
 
 /-- **`‖X‖ ≤ √α + 2` with probability `→ 1`** along sizes `N n = α M n`, `M n → ∞`. -/
 theorem opB_tendsto {α : ℝ} (hα : 0 < α) (N M : ℕ → ℕ) (hNM : ∀ n, (N n : ℝ) = α * M n)
-    (hM : Tendsto M atTop atTop) (PL : Measure ℝ) [IsProbabilityMeasure PL] :
+    (hM : Tendsto M atTop atTop) {Y : Type*} [MeasurableSpace Y] (PL : Measure Y) [IsProbabilityMeasure PL] :
     Tendsto (fun n => (Pc (Fin (N n)) (Fin (M n)) PL).real {ω | ¬ OpB (Xm ω) (Real.sqrt α + 2)}) atTop (𝓝 0) := by
   set f : ℕ → ℕ := fun p => ⌊α * p⌋₊
   have hf : ∀ n, f (M n) = N n := fun n => by simp only [f]; rw [← hNM]; exact Nat.floor_natCast _
@@ -268,7 +273,7 @@ theorem opB_tendsto {α : ℝ} (hα : 0 < α) (N M : ℕ → ℕ) (hNM : ∀ n, 
     simp only [iG, Fin.castSucc_inj, Fin.castAdd_inj, EmbeddingLike.apply_eq_iff_eq] at h
     exact h
   have hmp := mp_comp hinj
-  have hsub : {ω : Ωc (Fin m) (Fin p) | ¬ OpB (Xm ω) (Real.sqrt α + 2)} ⊆ Set.univ ×ˢ bad := by
+  have hsub : {ω : ΩcY (Fin m) (Fin p) Y | ¬ OpB (Xm ω) (Real.sqrt α + 2)} ⊆ Set.univ ×ˢ bad := by
     intro ω hω
     refine ⟨Set.mem_univ _, ?_⟩
     by_contra hb

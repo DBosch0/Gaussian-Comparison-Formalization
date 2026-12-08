@@ -205,6 +205,22 @@ lemma shape3 {K' a' : ℝ} (hK : 0 ≤ K') {Z s : ℝ} (hZ : 1 ≤ Z) (hs : 1 �
   exact mul_le_mul (mul_le_mul_of_nonneg_left h1 hK) h2 hs0.le
     (mul_nonneg hK (pow_nonneg (zero_le_one.trans hZ) 3))
 
+/-- As `shape3`, keeping the rate `s⁻² = n⁻¹`. -/
+lemma shape3' {K' a' : ℝ} (hK : 0 ≤ K') {Z s : ℝ} (hZ : 1 ≤ Z) (hs : 1 ≤ s) (n m : ℕ)
+    (hn : n ≤ 3) (hm : 2 ≤ m) (h : a' = K' * Z ^ n / s ^ m) : a' ≤ K' * Z ^ 3 / s ^ 2 := by
+  subst h
+  have hs0 : 0 < s := lt_of_lt_of_le one_pos hs
+  have h1 : Z ^ n ≤ Z ^ 3 := pow_le_pow_right₀ hZ hn
+  have h2 : s ^ 2 ≤ s ^ m := pow_le_pow_right₀ hs hm
+  rw [div_le_div_iff₀ (pow_pos hs0 m) (pow_pos hs0 2)]
+  exact mul_le_mul (mul_le_mul_of_nonneg_left h1 hK) h2 (pow_pos hs0 2).le
+    (mul_nonneg hK (pow_nonneg (zero_le_one.trans hZ) 3))
+
+/-- `K' Z³/s² ≤ K' Z³/s` for `s ≥ 1`. -/
+lemma s2_le {K' Z s : ℝ} (hK : 0 ≤ K') (hZ : 0 ≤ Z) (hs : 1 ≤ s) : K' * Z ^ 3 / s ^ 2 ≤ K' * Z ^ 3 / s := by
+  have hs0 : 0 < s := lt_of_lt_of_le one_pos hs
+  exact div_le_div_of_nonneg_left (by positivity) hs0 (by nlinarith)
+
 lemma shape2 {K' a' δ : ℝ} (hK : 0 ≤ K') (hδ : 0 ≤ δ) {Z : ℝ} (hZ : 1 ≤ Z) (n : ℕ)
     (hn : n ≤ 2) (h : a' = K' * Z ^ n * δ) : a' ≤ K' * Z ^ 2 * δ := by
   subst h
@@ -236,7 +252,7 @@ end Constants
 
 /-! ### The ten crossing terms, normalised -/
 
-theorem t1_le : |S.u ⬝ᵥ (Somat (Fintype.card κ) S.Gc *ᵥ S.x)| ≤ K1 K Q * S.Z ^ 3 / Q.s := by
+theorem t1_le' : |S.u ⬝ᵥ (Somat (Fintype.card κ) S.Gc *ᵥ S.x)| ≤ K1 K Q * S.Z ^ 3 / Q.s ^ 2 := by
   have hμ := Q.hμ; have hs := Q.s_pos; have hα := Q.hα; have hφ₁ := Q.hφ₁; have hZ := S.Z_nonneg
   calc _ ≤ 2 * (Fintype.card K : ℝ) * Q.μ⁻¹ * vn S.u * vn S.x / Fintype.card κ :=
         cross_S Q.hμ S.hGc Q.p_pos S.u S.x
@@ -244,9 +260,11 @@ theorem t1_le : |S.u ⬝ᵥ (Somat (Fintype.card κ) S.Gc *ᵥ S.x)| ≤ K1 K Q 
           Fintype.card κ := by
           gcongr
           all_goals first | exact S.vn_u_le | exact S.vn_x_le | exact vn_nonneg _ | positivity
-    _ ≤ _ := shape3 (by unfold K1; positivity) S.Z_one Q.s_one 2 2 (by norm_num) (by norm_num)
+    _ ≤ _ := shape3' (by unfold K1; positivity) S.Z_one Q.s_one 2 2 (by norm_num) le_rfl
         (by rw [Q.p_eq]; unfold K1; fsr)
 
+theorem t1_le : |S.u ⬝ᵥ (Somat (Fintype.card κ) S.Gc *ᵥ S.x)| ≤ K1 K Q * S.Z ^ 3 / Q.s :=
+  (S.t1_le').trans (s2_le (by have := Q.hμ; have := Q.hα; have := Q.hφ₁; have := Q.hφ₂; have := Q.hc₃; have := Q.hc₄; have := Q.hπ₀; have := Q.β_nonneg; have := Q.one_add_inv_pos; have : 0 ≤ Consts.V (K := K) Q := (by unfold Consts.V; positivity); unfold K1; positivity) S.Z_nonneg Q.s_one)
 
 theorem t2_le : |trace (S.M * S.AR)| ≤ K2 K Q * S.Z ^ 3 / Q.s := by
   have hμ := Q.hμ; have hs := Q.s_pos; have hα := Q.hα; have hφ₂ := Q.hφ₂; have hZ := S.Z_nonneg
@@ -268,6 +286,19 @@ theorem t2_le : |trace (S.M * S.AR)| ≤ K2 K Q * S.Z ^ 3 / Q.s := by
           all_goals first | exact S.vn_xc_le | exact vn_nonneg _
     _ = K2 K Q * S.Z ^ 3 / Q.s := by rw [Q.p_eq]; unfold K2; fsr
 
+/-- Term 2 at the rate `n⁻¹`, under the paper's `‖∇²Φ‖ ≤ φ₂/n` (`eq:Phiass`). -/
+theorem t2_le' (hop : OpLe S.M (Q.φ₂ / Fintype.card ι)) :
+    |trace (S.M * S.AR)| ≤ K2 K Q * S.Z ^ 3 / Q.s ^ 2 := by
+  have hμ := Q.hμ; have hs := Q.s_pos; have hα := Q.hα; have hφ₂ := Q.hφ₂; have hZ := S.Z_nonneg
+  have h0 : 0 ≤ Q.φ₂ / Fintype.card ι := div_nonneg hφ₂ (Nat.cast_nonneg _)
+  calc _ ≤ 2 * (Q.φ₂ / Fintype.card ι * Q.μ⁻¹ ^ 2) * Fintype.card K * vn S.xc ^ 2 / Fintype.card κ :=
+        cross_Phi Q.hμ S.hG S.hGs Q.p_pos h0 hop S.xc
+    _ ≤ 2 * (Q.φ₂ / Fintype.card ι * Q.μ⁻¹ ^ 2) * Fintype.card K * (Q.s * S.Z) ^ 2 / Fintype.card κ := by
+          gcongr
+          all_goals first | exact S.vn_xc_le | exact vn_nonneg _
+    _ ≤ _ := shape3' (by unfold K2; positivity) S.Z_one Q.s_one 2 2 (by norm_num) le_rfl
+        (by rw [Q.p_eq, ← Q.s_sq]; unfold K2; fsr)
+
 theorem t3_le : |nabla3 S.T S.u S.AR| ≤ K3 K Q * S.Z ^ 3 / Q.s := by
   have hμ := Q.hμ; have hs := Q.s_pos; have hα := Q.hα; have hφ₁ := Q.hφ₁; have hφ₂ := Q.hφ₂
   have hc₃ := Q.hc₃; have hc₄ := Q.hc₄; have hπ := Q.hπ₀; have hZ := S.Z_nonneg; have hβ := Q.β_nonneg
@@ -281,16 +312,19 @@ theorem t3_le : |nabla3 S.T S.u S.AR| ≤ K3 K Q * S.Z ^ 3 / Q.s := by
     _ ≤ _ := shape3 (by unfold K3; positivity) S.Z_one Q.s_one 3 1 (by norm_num) (by norm_num)
         (by rw [Q.p_eq]; unfold K3; fsr)
 
-theorem t4_le : |trace (S.N * Somat (Fintype.card κ) S.Gc)| ≤ K4 K Q * S.Z ^ 3 / Q.s := by
+theorem t4_le' : |trace (S.N * Somat (Fintype.card κ) S.Gc)| ≤ K4 K Q * S.Z ^ 3 / Q.s ^ 2 := by
   have hμ := Q.hμ; have hs := Q.s_pos; have hα := Q.hα; have hφ₁ := Q.hφ₁; have hφ₂ := Q.hφ₂
   have hc₃ := Q.hc₃; have hc₄ := Q.hc₄; have hπ := Q.hπ₀; have hZ := S.Z_nonneg; have hβ := Q.β_nonneg
   have hαi := Q.one_add_inv_pos; have hV : 0 ≤ Consts.V (K := K) Q := by unfold Consts.V; positivity
   calc _ ≤ 2 * (Fintype.card K : ℝ) * Q.μ⁻¹ / Fintype.card κ * Fintype.card ((ι ⊕ κ) × K) * Q.ν :=
         cross_NS Q.hμ S.hGc Q.p_pos Q.ν_nonneg S.N_op S.N_symm
-    _ ≤ _ := shape3 (by unfold K4; positivity) S.Z_one Q.s_one 0 2 (by norm_num) (by norm_num)
+    _ ≤ _ := shape3' (by unfold K4; positivity) S.Z_one Q.s_one 0 2 (by norm_num) le_rfl
         (by rw [Q.d_eq, Q.p_eq, Q.ν_eq]; unfold K4; fsr)
 
-theorem t5_le : |S.v ⬝ᵥ (Somat (Fintype.card κ) S.Gc *ᵥ S.x)| ≤ K5 K Q * S.Z ^ 3 / Q.s := by
+theorem t4_le : |trace (S.N * Somat (Fintype.card κ) S.Gc)| ≤ K4 K Q * S.Z ^ 3 / Q.s :=
+  (S.t4_le').trans (s2_le (by have := Q.hμ; have := Q.hα; have := Q.hφ₁; have := Q.hφ₂; have := Q.hc₃; have := Q.hc₄; have := Q.hπ₀; have := Q.β_nonneg; have := Q.one_add_inv_pos; have : 0 ≤ Consts.V (K := K) Q := (by unfold Consts.V; positivity); unfold K4; positivity) S.Z_nonneg Q.s_one)
+
+theorem t5_le' : |S.v ⬝ᵥ (Somat (Fintype.card κ) S.Gc *ᵥ S.x)| ≤ K5 K Q * S.Z ^ 3 / Q.s ^ 2 := by
   have hμ := Q.hμ; have hs := Q.s_pos; have hα := Q.hα; have hφ₁ := Q.hφ₁; have hφ₂ := Q.hφ₂
   have hc₃ := Q.hc₃; have hc₄ := Q.hc₄; have hπ := Q.hπ₀; have hZ := S.Z_nonneg; have hβ := Q.β_nonneg
   have hαi := Q.one_add_inv_pos; have hV : 0 ≤ Consts.V (K := K) Q := by unfold Consts.V; positivity
@@ -300,8 +334,11 @@ theorem t5_le : |S.v ⬝ᵥ (Somat (Fintype.card κ) S.Gc *ᵥ S.x)| ≤ K5 K Q 
           Fintype.card κ := by
           gcongr
           all_goals first | exact S.vn_u_le | exact S.vn_x_le | exact S.vn_v_le' | exact vn_nonneg _ | positivity
-    _ ≤ _ := shape3 (by unfold K5; positivity) S.Z_one Q.s_one 1 2 (by norm_num) (by norm_num)
+    _ ≤ _ := shape3' (by unfold K5; positivity) S.Z_one Q.s_one 1 2 (by norm_num) le_rfl
         (by rw [Q.p_eq]; unfold K5; fsr)
+
+theorem t5_le : |S.v ⬝ᵥ (Somat (Fintype.card κ) S.Gc *ᵥ S.x)| ≤ K5 K Q * S.Z ^ 3 / Q.s :=
+  (S.t5_le').trans (s2_le (by have := Q.hμ; have := Q.hα; have := Q.hφ₁; have := Q.hφ₂; have := Q.hc₃; have := Q.hc₄; have := Q.hπ₀; have := Q.β_nonneg; have := Q.one_add_inv_pos; have : 0 ≤ Consts.V (K := K) Q := (by unfold Consts.V; positivity); unfold K5; positivity) S.Z_nonneg Q.s_one)
 
 theorem t6_le : |nabla3 S.T S.v S.AR| ≤ K6 K Q * S.Z ^ 3 / Q.s := by
   have hμ := Q.hμ; have hs := Q.s_pos; have hα := Q.hα; have hφ₁ := Q.hφ₁; have hφ₂ := Q.hφ₂
@@ -316,7 +353,7 @@ theorem t6_le : |nabla3 S.T S.v S.AR| ≤ K6 K Q * S.Z ^ 3 / Q.s := by
     _ ≤ _ := shape3 (by unfold K6; positivity) S.Z_one Q.s_one 2 1 (by norm_num) (by norm_num)
         (by rw [Q.p_eq]; unfold K6; fsr)
 
-theorem t7_le : |nabla4 S.F S.N S.AR| ≤ K7 K Q * S.Z ^ 3 / Q.s := by
+theorem t7_le' : |nabla4 S.F S.N S.AR| ≤ K7 K Q * S.Z ^ 3 / Q.s ^ 2 := by
   have hμ := Q.hμ; have hs := Q.s_pos; have hα := Q.hα; have hφ₁ := Q.hφ₁; have hφ₂ := Q.hφ₂
   have hc₃ := Q.hc₃; have hc₄ := Q.hc₄; have hπ := Q.hπ₀; have hZ := S.Z_nonneg; have hβ := Q.β_nonneg
   have hαi := Q.one_add_inv_pos; have hV : 0 ≤ Consts.V (K := K) Q := by unfold Consts.V; positivity
@@ -328,10 +365,13 @@ theorem t7_le : |nabla4 S.F S.N S.AR| ≤ K7 K Q * S.Z ^ 3 / Q.s := by
           have := Q.ν_nonneg
           gcongr
           all_goals first | exact S.vn_xc_le | exact vn_nonneg _
-    _ ≤ _ := shape3 (by unfold K7; positivity) S.Z_one Q.s_one 2 2 (by norm_num) (by norm_num)
+    _ ≤ _ := shape3' (by unfold K7; positivity) S.Z_one Q.s_one 2 2 (by norm_num) le_rfl
         (by rw [Q.p_eq, Q.ν_eq]; unfold K7; fsr)
 
-theorem t8_le : |calT S.T S.G S.N S.AR| ≤ K8 K Q * S.Z ^ 3 / Q.s := by
+theorem t7_le : |nabla4 S.F S.N S.AR| ≤ K7 K Q * S.Z ^ 3 / Q.s :=
+  (S.t7_le').trans (s2_le (by have := Q.hμ; have := Q.hα; have := Q.hφ₁; have := Q.hφ₂; have := Q.hc₃; have := Q.hc₄; have := Q.hπ₀; have := Q.β_nonneg; have := Q.one_add_inv_pos; have : 0 ≤ Consts.V (K := K) Q := (by unfold Consts.V; positivity); unfold K7; positivity) S.Z_nonneg Q.s_one)
+
+theorem t8_le' : |calT S.T S.G S.N S.AR| ≤ K8 K Q * S.Z ^ 3 / Q.s ^ 2 := by
   have hμ := Q.hμ; have hs := Q.s_pos; have hα := Q.hα; have hφ₁ := Q.hφ₁; have hφ₂ := Q.hφ₂
   have hc₃ := Q.hc₃; have hc₄ := Q.hc₄; have hπ := Q.hπ₀; have hZ := S.Z_nonneg; have hβ := Q.β_nonneg
   have hαi := Q.one_add_inv_pos; have hV : 0 ≤ Consts.V (K := K) Q := by unfold Consts.V; positivity
@@ -343,8 +383,11 @@ theorem t8_le : |calT S.T S.G S.N S.AR| ≤ K8 K Q * S.Z ^ 3 / Q.s := by
           have := Q.ν_nonneg
           gcongr
           all_goals first | exact S.vn_xc_le | exact vn_nonneg _
-    _ ≤ _ := shape3 (by unfold K8; positivity) S.Z_one Q.s_one 2 2 (by norm_num) (by norm_num)
+    _ ≤ _ := shape3' (by unfold K8; positivity) S.Z_one Q.s_one 2 2 (by norm_num) le_rfl
         (by rw [Q.p_eq, Q.ν_eq]; unfold K8; fsr)
+
+theorem t8_le : |calT S.T S.G S.N S.AR| ≤ K8 K Q * S.Z ^ 3 / Q.s :=
+  (S.t8_le').trans (s2_le (by have := Q.hμ; have := Q.hα; have := Q.hφ₁; have := Q.hφ₂; have := Q.hc₃; have := Q.hc₄; have := Q.hπ₀; have := Q.β_nonneg; have := Q.one_add_inv_pos; have : 0 ≤ Consts.V (K := K) Q := (by unfold Consts.V; positivity); unfold K8; positivity) S.Z_nonneg Q.s_one)
 
 theorem t9_le : |C1 (Fintype.card κ) S.T S.G S.Nc S.xc| ≤ K9 K Q * S.Z ^ 3 / Q.s := by
   have hμ := Q.hμ; have hs := Q.s_pos; have hα := Q.hα; have hφ₁ := Q.hφ₁; have hφ₂ := Q.hφ₂
@@ -363,7 +406,7 @@ theorem t9_le : |C1 (Fintype.card κ) S.T S.G S.Nc S.xc| ≤ K9 K Q * S.Z ^ 3 / 
     _ ≤ _ := shape3 (by unfold K9; positivity) S.Z_one Q.s_one 1 1 (by norm_num) (by norm_num)
         (by rw [Q.np_eq, Q.p_eq, Q.ν_eq]; unfold K9; fsr)
 
-theorem t10_le : |trace (S.G * Rmat (Fintype.card κ) S.x)| / Fintype.card ι ≤ K10 K Q * S.Z ^ 3 / Q.s := by
+theorem t10_le' : |trace (S.G * Rmat (Fintype.card κ) S.x)| / Fintype.card ι ≤ K10 K Q * S.Z ^ 3 / Q.s ^ 2 := by
   have hμ := Q.hμ; have hs := Q.s_pos; have hα := Q.hα; have hφ₁ := Q.hφ₁; have hφ₂ := Q.hφ₂
   have hc₃ := Q.hc₃; have hc₄ := Q.hc₄; have hπ := Q.hπ₀; have hZ := S.Z_nonneg; have hβ := Q.β_nonneg
   have hαi := Q.one_add_inv_pos; have hV : 0 ≤ Consts.V (K := K) Q := by unfold Consts.V; positivity
@@ -372,8 +415,11 @@ theorem t10_le : |trace (S.G * Rmat (Fintype.card κ) S.x)| / Fintype.card ι �
     _ ≤ 2 * Q.μ⁻¹ * Fintype.card K * (Q.s * S.Z) ^ 2 / Fintype.card κ / Fintype.card ι := by
           gcongr
           all_goals first | exact S.vn_u_le | exact S.vn_x_le | exact S.vn_v_le' | exact vn_nonneg _ | positivity
-    _ ≤ _ := shape3 (by unfold K10; positivity) S.Z_one Q.s_one 2 2 (by norm_num) (by norm_num)
+    _ ≤ _ := shape3' (by unfold K10; positivity) S.Z_one Q.s_one 2 2 (by norm_num) le_rfl
         (by rw [Q.p_eq, ← Q.s_sq]; unfold K10; fsr)
+
+theorem t10_le : |trace (S.G * Rmat (Fintype.card κ) S.x)| / Fintype.card ι ≤ K10 K Q * S.Z ^ 3 / Q.s :=
+  (S.t10_le').trans (s2_le (by have := Q.hμ; have := Q.hα; have := Q.hφ₁; have := Q.hφ₂; have := Q.hc₃; have := Q.hc₄; have := Q.hπ₀; have := Q.β_nonneg; have := Q.one_add_inv_pos; have : 0 ≤ Consts.V (K := K) Q := (by unfold Consts.V; positivity); unfold K10; positivity) S.Z_nonneg Q.s_one)
 
 /-! ### The eight first-order terms, normalised -/
 
@@ -553,6 +599,33 @@ theorem lem_crossing (S : Ω → Frozen Q K) {M₃ : ℝ}
     E_cross k8 Q.s_pos (fun ω => abs_nonneg _) (fun ω => (S ω).t8_le) hZ hM,
     E_cross k9 Q.s_pos (fun ω => abs_nonneg _) (fun ω => (S ω).t9_le) hZ hM,
     E_cross k10 Q.s_pos (fun ω => div_nonneg (abs_nonneg _) (Nat.cast_nonneg _)) (fun ω => (S ω).t10_le) hZ hM⟩
+
+/-- **`lem:crossing`, the rates of its last sentence.** Under the paper's `‖∇²Φ‖ ≤ φ₂/n` (`eq:Phiass`), the first,
+second, fourth, fifth, seventh and eighth crossing terms, and `|tr(H⁻¹𝓡)|/n`, have expectation `≤ K_t E[Z³]/n`.
+(The third, sixth and ninth are `≤ K_t E[Z³]/√n` by `lem_crossing`.) The constants `K1`–`K10` carry at most
+`k²` (`k^{3/2}` for `K9`), within the paper's `k³` and `k^{5/2}`. -/
+theorem lem_crossing_rate (S : Ω → Frozen Q K) {M₃ : ℝ}
+    (hZ : Integrable (fun ω => (S ω).Z ^ 3) P) (hM : ∫ ω, (S ω).Z ^ 3 ∂P ≤ M₃)
+    (hop : ∀ ω, OpLe (S ω).M (Q.φ₂ / Fintype.card ι)) :
+    ∫ ω, |(S ω).u ⬝ᵥ (Somat (Fintype.card κ) (S ω).Gc *ᵥ (S ω).x)| ∂P ≤ K1 K Q * M₃ / Fintype.card ι ∧
+    ∫ ω, |trace ((S ω).M * (S ω).AR)| ∂P ≤ K2 K Q * M₃ / Fintype.card ι ∧
+    ∫ ω, |trace ((S ω).N * Somat (Fintype.card κ) (S ω).Gc)| ∂P ≤ K4 K Q * M₃ / Fintype.card ι ∧
+    ∫ ω, |(S ω).v ⬝ᵥ (Somat (Fintype.card κ) (S ω).Gc *ᵥ (S ω).x)| ∂P ≤ K5 K Q * M₃ / Fintype.card ι ∧
+    ∫ ω, |nabla4 (S ω).F (S ω).N (S ω).AR| ∂P ≤ K7 K Q * M₃ / Fintype.card ι ∧
+    ∫ ω, |calT (S ω).T (S ω).G (S ω).N (S ω).AR| ∂P ≤ K8 K Q * M₃ / Fintype.card ι ∧
+    ∫ ω, |trace ((S ω).G * Rmat (Fintype.card κ) (S ω).x)| / Fintype.card ι ∂P ≤
+      K10 K Q * M₃ / Fintype.card ι := by
+  obtain ⟨k1, k2, k3, k4, k5, k6, k7, k8, k9, k10, -⟩ := Ks_nonneg (K := K) (Q := Q)
+  have hs2 : 0 < Q.s ^ 2 := pow_pos Q.s_pos 2
+  rw [← Q.s_sq]
+  exact ⟨E_cross k1 hs2 (fun ω => abs_nonneg _) (fun ω => (S ω).t1_le') hZ hM,
+    E_cross k2 hs2 (fun ω => abs_nonneg _) (fun ω => (S ω).t2_le' (hop ω)) hZ hM,
+    E_cross k4 hs2 (fun ω => abs_nonneg _) (fun ω => (S ω).t4_le') hZ hM,
+    E_cross k5 hs2 (fun ω => abs_nonneg _) (fun ω => (S ω).t5_le') hZ hM,
+    E_cross k7 hs2 (fun ω => abs_nonneg _) (fun ω => (S ω).t7_le') hZ hM,
+    E_cross k8 hs2 (fun ω => abs_nonneg _) (fun ω => (S ω).t8_le') hZ hM,
+    E_cross k10 hs2 (fun ω => div_nonneg (abs_nonneg _) hs2.le)
+      (fun ω => by have h := (S ω).t10_le'; rwa [← Q.s_sq] at h) hZ hM⟩
 
 /-- **`lem:firstorder`**. Each of the eight first-order terms has expectation
 `≤ K_t (E Z⁴)^{1/2} (E δ²)^{1/2}`, where `δ = δ_χ` (a bound on `‖D_χ‖`, e.g. `(1+α)‖δχ‖`) or

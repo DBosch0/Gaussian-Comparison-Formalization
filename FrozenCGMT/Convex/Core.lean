@@ -127,9 +127,9 @@ lemma avg_trW_sub {B : ℝ} (h : ∀ t ∈ Icc 0 T, ‖γ t - γ' t‖ ^ 2 ≤ B
 end Traj
 
 /-- **Uniform continuity on normalised balls**, with a modulus that does not depend on `n`. -/
-def UCObs {A : Type*} [PseudoMetricSpace A] {T : ℝ} {N M : ℕ → ℕ}
-    (ζ : ∀ n, (Fin (N n) → ℝ) → (Fin (N n) → Tr2 T) → (Fin (M n) → Tr2 T) → A) : Prop :=
-  ∀ m τ : ℝ, 0 < τ → ∃ d : ℝ, 0 < d ∧ ∀ n (ξ : Fin (N n) → ℝ) (x x' : Fin (N n) → Tr2 T) (y y' : Fin (M n) → Tr2 T),
+def UCObs {A : Type*} [PseudoMetricSpace A] {T : ℝ} {N M : ℕ → ℕ} {Y : Type*} [Norm Y]
+    (ζ : ∀ n, (Fin (N n) → Y) → (Fin (N n) → Tr2 T) → (Fin (M n) → Tr2 T) → A) : Prop :=
+  ∀ m τ : ℝ, 0 < τ → ∃ d : ℝ, 0 < d ∧ ∀ n (ξ : Fin (N n) → Y) (x x' : Fin (N n) → Tr2 T) (y y' : Fin (M n) → Tr2 T),
     avg (fun i => ‖ξ i‖ ^ 2) ≤ m → avg (fun i => ‖x i‖ ^ 2) ≤ m → avg (fun i => ‖x' i‖ ^ 2) ≤ m →
     avg (fun j => ‖y j‖ ^ 2) ≤ m → avg (fun j => ‖y' j‖ ^ 2) ≤ m →
     avg (fun i => ‖x i - x' i‖ ^ 2) ≤ d → avg (fun j => ‖y j - y' j‖ ^ 2) ≤ d →

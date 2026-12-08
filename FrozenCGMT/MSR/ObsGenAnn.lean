@@ -249,25 +249,28 @@ theorem continuous_HiXJ : Continuous fun q : ℝ × (((ι → ΞL) × (κ → Ξ
         (((continuous_apply j).comp (continuous_snd.comp (continuous_fst.comp continuous_snd))).prodMk hr)
   exact continuous_inv_of hH fun q => (P.inst V q.2.1.1 q.2.1.2).core.HopX_invertible _
 
-/-- Joint continuity of the causal weight `W = κ⁵(1 + ‖x‖/√n)` in `(t, (w, g))`. -/
-theorem continuous_WtJ : Continuous fun q : ℝ × (((ι → ΞL) × (κ → ΞR)) × (Fin (NC ι κ K + 1) → ℝ)) =>
-    Mask.Wt (P.inst V q.2.1.1 q.2.1.2).core (θs q.1 q.2.2) := by
+/-- Joint continuity of `κ` in `(t, (w, g))`: it does not depend on the row inputs. -/
+lemma continuous_κbJ : Continuous fun q : ℝ × (((ι → ΞL) × (κ → ΞR)) × (Fin (NC ι κ K + 1) → ℝ)) =>
+    (P.inst V q.2.1.1 q.2.1.2).core.κb (θs q.1 q.2.2) := by
   rcases isEmpty_or_nonempty ((ι → ΞL) × (κ → ΞR)) with h | ⟨⟨w⟩⟩
   · exact continuous_of_const fun x => (h.false x.2.1).elim
   have hth : Continuous fun q : ℝ × (((ι → ΞL) × (κ → ΞR)) × (Fin (NC ι κ K + 1) → ℝ)) =>
       (θs q.1 q.2.2 : Frozen.Par (NC ι κ K)) :=
     (Annealed.cont_thJ (N := NC ι κ K)).comp (continuous_fst.prodMk (continuous_snd.comp continuous_snd))
-  have hκ : Continuous fun q : ℝ × (((ι → ΞL) × (κ → ΞR)) × (Fin (NC ι κ K + 1) → ℝ)) =>
-      (P.inst V q.2.1.1 q.2.1.2).core.κb (θs q.1 q.2.2) := by
-    have e : ∀ q : ℝ × (((ι → ΞL) × (κ → ΞR)) × (Fin (NC ι κ K + 1) → ℝ)),
-        (P.inst V q.2.1.1 q.2.1.2).core.κb (θs q.1 q.2.2) =
-          (P.inst V w.1 w.2).core.κb (θs q.1 q.2.2) := fun _ => rfl
-    simp_rw [e]
-    exact (P.inst V w.1 w.2).core.κb_cont.comp hth
+  have e : ∀ q : ℝ × (((ι → ΞL) × (κ → ΞR)) × (Fin (NC ι κ K + 1) → ℝ)),
+      (P.inst V q.2.1.1 q.2.1.2).core.κb (θs q.1 q.2.2) =
+        (P.inst V w.1 w.2).core.κb (θs q.1 q.2.2) := fun q =>
+    P.inst_κb V _ _ _ _ _
+  simp_rw [e]
+  exact (P.inst V w.1 w.2).core.κb_cont.comp hth
+
+/-- Joint continuity of the causal weight `W = κ⁵(1 + ‖x‖/√n)` in `(t, (w, g))`. -/
+theorem continuous_WtJ : Continuous fun q : ℝ × (((ι → ΞL) × (κ → ΞR)) × (Fin (NC ι κ K + 1) → ℝ)) =>
+    Mask.Wt (P.inst V q.2.1.1 q.2.1.2).core (θs q.1 q.2.2) := by
   have hX : Continuous fun q : ℝ × (((ι → ΞL) × (κ → ΞR)) × (Fin (NC ι κ K + 1) → ℝ)) =>
       1 + ‖(P.inst V q.2.1.1 q.2.1.2).core.X (θs q.1 q.2.2)‖ / Real.sqrt nR :=
     (continuous_const (y := (1 : ℝ))).add (((P.continuous_XJ V).norm).div_const (Real.sqrt nR))
-  exact (hκ.pow 5).mul hX
+  exact ((P.continuous_κbJ V).pow 5).mul hX
 
 private lemma continuous_fro_comp {X : Type*} [TopologicalSpace X] {f : X → Matrix K K ℝ} (hf : Continuous f) :
     Continuous fun x => fro (f x) :=

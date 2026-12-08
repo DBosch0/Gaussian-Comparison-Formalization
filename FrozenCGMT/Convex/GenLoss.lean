@@ -398,7 +398,7 @@ end FixedK
 (neither residual `l(z − y)` nor binary margin `φ(y z)`). -/
 noncomputable def glmLogLoss (y z : ℝ) : ℝ := logistic (-z) - y * z
 
-private lemma glmLogLoss_deriv1 (y : ℝ) :
+lemma glmLogLoss_deriv1 (y : ℝ) :
     iteratedDeriv 1 (glmLogLoss y) = fun z => -iteratedDeriv 1 logistic (-z) - y := by
   rw [iteratedDeriv_one]
   funext z

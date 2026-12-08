@@ -7,10 +7,13 @@ coordinates and `Js` the signed pairing.
 
 * `Caus T`: `T(x)` at level `r` depends only on `x` at levels `< r`. Then `T^[m] 0` is the unique fixed point of `T`
   (`Caus.fix`, `Caus.fix_unique`), and a linear causal map has `N^[m] = 0`.
-* `CData`: `∇Ω` is linear in the duals and has no primal sources, and the update map
-  `T_θ(x) = Πx − J∇Ω_θ(Πx)` is causal.
-* `CData.stat_iff`: **`Ω_θ` has exactly one stationary point**, `x_θ = T_θ^[m] 0`. Its duals vanish (`CData.X_dual`),
-  and it is the forward recursion `x_θ = T_θ(x_θ)` (`CData.T_X`).
+* `CData`: at primal points `∇f` has no primal components and `∇²f` swaps primal and dual vectors; there are no
+  primal sources, and the update map `T_θ(x) = Πx − J∇Ω_θ(Πx)` is causal. Only `∇f` *at primal points* enters, so
+  `f` need not be linear in the duals (this is what allows the symmetrised MSR rows of `MSR/Row`, which are `C⁴` for
+  `ℓ, r ∈ C⁴`).
+* `CData.stat_iff`: **`Ω_θ` has exactly one stationary point with vanishing duals**, `x_θ = T_θ^[m] 0`
+  (`CData.X_dual`), and it is the forward recursion `x_θ = T_θ(x_θ)` (`CData.T_X`). `CData.stat_iff_lin`: if `f` is
+  moreover linear in the duals, it is the only stationary point.
 * `CData.hess_swap`: at `x_θ` the Hessian maps primal to dual and dual to primal vectors, `H = [[0, B], [Bᵀ, 0]]`.
 * `CData.norm_le_Hop`: **`‖y‖ ≤ (1 + β_θ)^{m-1}‖H y‖`**, with `β_θ = 1 + c₂ + |a|‖𝒳(g)‖ + b²‖𝒮₀‖`.
 * `CData.norm_X_le`: `‖x_θ‖ ≤ (1 + β_θ)^{m-1}‖∇Ω_θ(0)‖`.
@@ -234,8 +237,10 @@ structure CData (Y : Lay I) (D : Frozen.Data (EuclideanSpace ℝ I) N) : Prop wh
   sS : ∀ x, Y.Pr (D.S0 x) + D.S0 (Y.Pr x) = D.S0 x
   /-- The sources act on dual variables. -/
   nd : ∀ c, Y.Pr (D.nv c) = 0
-  /-- `f` is linear in the duals. -/
-  gl : ∀ x, D.gf x - Y.Pr (D.gf x) = D.gf (Y.Pr x)
+  /-- At primal points `∇f` has no primal components. -/
+  gp : ∀ x, Y.Pr (D.gf (Y.Pr x)) = 0
+  /-- At primal points `∇²f` maps primal to dual and dual to primal vectors. -/
+  sw : ∀ x v, fderiv ℝ D.gf (Y.Pr x) v - Y.Pr (fderiv ℝ D.gf (Y.Pr x) v) = fderiv ℝ D.gf (Y.Pr x) (Y.Pr v)
   caus : ∀ θ, Y.Caus (Tm Y D θ)
 
 namespace CData
@@ -244,21 +249,17 @@ variable {Y : Lay I} {D : Frozen.Data (EuclideanSpace ℝ I) N} (C : CData Y D)
 
 include C
 
-lemma gp (x : E) : Y.Pr (D.gf (Y.Pr x)) = 0 := by
-  rw [← C.gl x, map_sub, Y.Pr_Pr, sub_self]
-
-/-- **`∂_dual Ω` depends only on the primal variables**, and `∂_primal Ω = 0` at primal points. -/
-lemma grad_dual (θ : Frozen.Par N) (x : E) :
-    D.gradΩ θ x - Y.Pr (D.gradΩ θ x) = D.gradΩ θ (Y.Pr x) := by
-  have hM : ∀ c, D.M c x - Y.Pr (D.M c x) = D.M c (Y.Pr x) := fun c =>
-    sub_eq_of_eq_add' (C.sM c x).symm
-  have hS : D.S0 x - Y.Pr (D.S0 x) = D.S0 (Y.Pr x) := sub_eq_of_eq_add' (C.sS x).symm
-  simp only [Frozen.Data.gradΩ, map_add, map_sum, map_smul, C.nd, smul_zero, sum_const_zero,
-    ← hM, ← hS, ← C.gl x, smul_sub, sum_sub_distrib]
-  abel
-
 lemma grad_primal (θ : Frozen.Par N) (x : E) : Y.Pr (D.gradΩ θ (Y.Pr x)) = 0 := by
-  rw [← C.grad_dual θ x, map_sub, Y.Pr_Pr, sub_self]
+  have hM : ∀ c, Y.Pr (D.M c (Y.Pr x)) = 0 := fun c => by
+    have h := C.sM c (Y.Pr x)
+    rw [Y.Pr_Pr] at h
+    exact add_eq_right.1 h
+  have hS : Y.Pr (D.S0 (Y.Pr x)) = 0 := by
+    have h := C.sS (Y.Pr x)
+    rw [Y.Pr_Pr] at h
+    exact add_eq_right.1 h
+  simp only [Frozen.Data.gradΩ, map_add, map_sum, map_smul, hM, C.nd, C.gp x, smul_zero, sum_const_zero, hS,
+    add_zero]
 
 lemma Pr_T (θ : Frozen.Par N) (x : E) : Y.Pr (Tm Y D θ x) = Tm Y D θ x := by
   rw [Tm, map_sub, Y.Pr_Pr, Y.Pr_Js, C.grad_primal, sub_zero]
@@ -281,17 +282,8 @@ lemma gradΩ_X (θ : Frozen.Par N) : D.gradΩ θ (C.X θ) = 0 := by
 /-! ### The Hessian -/
 
 lemma fderiv_swap (x v : E) :
-    fderiv ℝ D.gf (Y.Pr x) v - Y.Pr (fderiv ℝ D.gf (Y.Pr x) v) = fderiv ℝ D.gf (Y.Pr x) (Y.Pr v) := by
-  have h1 : HasFDerivAt (fun x => D.gf x - Y.Pr (D.gf x))
-      (fderiv ℝ D.gf (Y.Pr x) - Y.Pr.comp (fderiv ℝ D.gf (Y.Pr x))) (Y.Pr x) :=
-    (D.hgf1 (Y.Pr x)).hasFDerivAt.sub (Y.Pr.hasFDerivAt.comp _ (D.hgf1 (Y.Pr x)).hasFDerivAt)
-  have h2 : HasFDerivAt (fun x => D.gf (Y.Pr x)) ((fderiv ℝ D.gf (Y.Pr x)).comp Y.Pr) (Y.Pr x) := by
-    have h := (D.hgf1 (Y.Pr (Y.Pr x))).hasFDerivAt.comp (Y.Pr x) Y.Pr.hasFDerivAt
-    rw [Y.Pr_Pr] at h
-    exact h
-  rw [funext C.gl] at h1
-  have := congrArg (fun A : E →L[ℝ] E => A v) (h1.unique h2)
-  simpa using this
+    fderiv ℝ D.gf (Y.Pr x) v - Y.Pr (fderiv ℝ D.gf (Y.Pr x) v) = fderiv ℝ D.gf (Y.Pr x) (Y.Pr v) :=
+  C.sw x v
 
 /-- **`lem:causal`, block form of the Hessian** at primal points: `H = [[0, B], [Bᵀ, 0]]`. -/
 lemma Hop_swap (θ : Frozen.Par N) (x v : E) :
@@ -438,16 +430,31 @@ theorem norm_le_Hop {c₂ : ℝ} (h0 : 0 ≤ c₂) (hc : ∀ x, ‖fderiv ℝ D.
   rw [q1, q2]
   nlinarith
 
-include C in
-/-- **`lem:causal`: `Ω_θ` has exactly one stationary point.** -/
-theorem stat_iff {c₂ : ℝ} (h0 : 0 ≤ c₂) (hc : ∀ x, ‖fderiv ℝ D.gf (Y.Pr x)‖ ≤ c₂) (θ : Frozen.Par N)
-    (hlin : ∀ x y, Y.Pr y = 0 → D.gf (Y.Pr x + y) = D.gf (Y.Pr x) + fderiv ℝ D.gf (Y.Pr x) y) (x : E) :
-    D.gradΩ θ x = 0 ↔ x = C.X θ := by
+/-- **`lem:causal`: `Ω_θ` has exactly one stationary point with vanishing duals.** -/
+theorem stat_iff (θ : Frozen.Par N) {x : E} (hx : Y.Pr x = x) : D.gradΩ θ x = 0 ↔ x = C.X θ := by
   refine ⟨fun h => ?_, fun h => h ▸ C.gradΩ_X θ⟩
-  have h1 : D.gradΩ θ (Y.Pr x) = 0 := by rw [← C.grad_dual θ x, h, map_zero, sub_zero]
+  have h1 : D.gradΩ θ (Y.Pr x) = 0 := by rw [hx, h]
   have h2 : Y.Pr x = C.X θ := (C.caus θ).fix_unique (by
     show Y.Pr (Y.Pr x) - Y.Js (D.gradΩ θ (Y.Pr (Y.Pr x))) = Y.Pr x
     rw [Y.Pr_Pr, h1, map_zero, sub_zero])
+  rw [← hx, h2]
+
+include C in
+/-- **`lem:causal`: if `f` is linear in the duals, `Ω_θ` has exactly one stationary point.** -/
+theorem stat_iff_lin {c₂ : ℝ} (h0 : 0 ≤ c₂) (hc : ∀ x, ‖fderiv ℝ D.gf (Y.Pr x)‖ ≤ c₂) (θ : Frozen.Par N)
+    (hgl : ∀ x, D.gf x - Y.Pr (D.gf x) = D.gf (Y.Pr x))
+    (hlin : ∀ x y, Y.Pr y = 0 → D.gf (Y.Pr x + y) = D.gf (Y.Pr x) + fderiv ℝ D.gf (Y.Pr x) y) (x : E) :
+    D.gradΩ θ x = 0 ↔ x = C.X θ := by
+  refine ⟨fun h => ?_, fun h => h ▸ C.gradΩ_X θ⟩
+  have hgd : D.gradΩ θ x - Y.Pr (D.gradΩ θ x) = D.gradΩ θ (Y.Pr x) := by
+    have hM : ∀ c, D.M c x - Y.Pr (D.M c x) = D.M c (Y.Pr x) := fun c =>
+      sub_eq_of_eq_add' (C.sM c x).symm
+    have hS : D.S0 x - Y.Pr (D.S0 x) = D.S0 (Y.Pr x) := sub_eq_of_eq_add' (C.sS x).symm
+    simp only [Frozen.Data.gradΩ, map_add, map_sum, map_smul, C.nd, smul_zero, sum_const_zero,
+      ← hM, ← hS, ← hgl x, smul_sub, sum_sub_distrib]
+    abel
+  have h1 : D.gradΩ θ (Y.Pr x) = 0 := by rw [← hgd, h, map_zero, sub_zero]
+  have h2 : Y.Pr x = C.X θ := (C.stat_iff θ (Y.Pr_Pr x)).1 h1
   set y := x - Y.Pr x
   have hy : Y.Pr y = 0 := by simp only [y]; rw [map_sub, Y.Pr_Pr, sub_self]
   have hx : x = Y.Pr x + y := by simp only [y]; abel

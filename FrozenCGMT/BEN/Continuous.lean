@@ -122,8 +122,9 @@ noncomputable def yL (K n : ℕ) (ω : Ωc (Fin (N n)) (Fin (M n))) (i : Fin (N 
 noncomputable def yR (K n : ℕ) (ω : Ωc (Fin (N n)) (Fin (M n))) (j : Fin (M n)) : EKg K := rowL (Sum.inr j) (D.sd K n ω)
 
 omit D in
-lemma Tm_Sm {ι κ K : Type*} [Fintype ι] [Fintype κ] [Fintype K] [DecidableEq ι] [DecidableEq κ] [DecidableEq K]
-    (ω : Ωc ι κ) : Tm (K := K) (Sm ω) = ω := by
+lemma Tm_Sm {ι κ K Y : Type*} [Fintype ι] [Fintype κ] [Fintype K] [DecidableEq ι] [DecidableEq κ] [DecidableEq K]
+    [TopologicalSpace Y] [MeasurableSpace Y] [BorelSpace Y] [SecondCountableTopology Y]
+    (ω : ΩcY ι κ Y) : Tm (K := K) (Sm ω) = ω := by
   refine Prod.ext rfl (funext fun ij => ?_)
   simp [Tm, Sm]
 
@@ -135,10 +136,11 @@ theorem crit (K n : ℕ) (ω : Ωc (Fin (N n)) (Fin (M n))) :
   exact h
 
 omit D in
-lemma continuous_sad {ι κ : Type*} [Fintype ι] [Fintype κ] [DecidableEq ι] [DecidableEq κ] {Kg : ℕ}
-    {Q : Est.Consts ι κ} {FL : RowSide ℝ (Fin Kg ⊕ Fin Kg)} {FR : RowSide Unit (Fin Kg ⊕ Fin Kg)}
-    {PR : Measure Unit} (S : PopSol Q FL FR PL PR) (H : PopHyp Q FL FR PL PR) : Continuous (sad S H) := by
-  have h := (S.family H (fun _ => (0:ℝ), fun _ => ())).continuous_X
+lemma continuous_sad {ι κ Y : Type*} [Fintype ι] [Fintype κ] [DecidableEq ι] [DecidableEq κ] {Kg : ℕ}
+    [TopologicalSpace Y] [MeasurableSpace Y] [BorelSpace Y] [SecondCountableTopology Y] [Zero Y] {PY : Measure Y}
+    {Q : Est.Consts ι κ} {FL : RowSide Y (Fin Kg ⊕ Fin Kg)} {FR : RowSide Unit (Fin Kg ⊕ Fin Kg)}
+    {PR : Measure Unit} (S : PopSol Q FL FR PY PR) (H : PopHyp Q FL FR PY PR) : Continuous (sad S H) := by
+  have h := (S.family H (fun _ => (0:Y), fun _ => ())).continuous_X
   have h2 := h.comp (continuous_fst.prodMk ((continuous_thS 1).comp continuous_snd))
   exact h2
 

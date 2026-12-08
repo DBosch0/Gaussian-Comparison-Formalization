@@ -848,7 +848,7 @@ lemma continuous_galVal [IsProbabilityMeasure PL] (S : PopSol Q FL FR PL PR) (H 
       (∑ j, FR.f (ω.1.2 j) (rowL (Sum.inr j) (sad S H ω))) := funext (galVal_eq S H)
   rw [h_eq]
   have hsad : Continuous (sad S H) := GalFam.continuous_sad S H
-  have hTm : Continuous (Tm (ι := ι) (κ := κ) (K := Fin Kg ⊕ Fin Kg)) :=
+  have hTm : Continuous (Tm (ι := ι) (κ := κ) (K := Fin Kg ⊕ Fin Kg) (Y := ℝ)) :=
     (continuous_fst.comp continuous_fst).prodMk (continuous_pi fun ij => (continuous_apply _).comp continuous_snd)
   have h1 : Continuous fun ω => ∑ i, ∑ j, Xm (Tm ω) i j *
       ⟪rowL (Sum.inl i) (sad S H ω), rowL (Sum.inr j) (sad S H ω)⟫ :=

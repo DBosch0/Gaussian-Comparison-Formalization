@@ -3,7 +3,8 @@
 
 For every MSR action (`MProb`: gradient descent, and SGD with rank-one masks) and every order parameters in the causal
 class `𝒦`:
-* `MProb.fv` is the action `f`, with `∇f = gf` (`MProb.hasFDerivAt_fv`);
+* `MProb.fv` is the (symmetrised) action `f`, with `∇f = gf` (`MProb.hasFDerivAt_fv`); at primal points it vanishes,
+  as the MSR action does;
 * `MProb.value_zero`: `Ω_θ(x(θ)) = 0` for every `θ`, so `V(s) = 0` for every `s` and every realisation;
 * `KP.cstar_zero`: `c_⋆ = ½[tr(χ⁰_R Q_L) + tr(χ⁰_L Q_R)] = 0`.
 -/
@@ -24,39 +25,37 @@ section Row
 
 variable {K τ : Type*} [Fintype K] [Fintype τ] [DecidableEq K]
 
-/-- The row function `½⟨By, y⟩ + ⟨c, y⟩ + Σ_t y_{d(t)} φ_t(y_{p(t)})`. -/
+/-- A primitive of `φ_t`. -/
+noncomputable def RowN.Φ (R : RowN K τ) (t : τ) (x : ℝ) : ℝ := ∫ u in (0:ℝ)..x, R.φ t u
+
+lemma RowN.hasDerivAt_Φ (R : RowN K τ) (t : τ) (x : ℝ) : HasDerivAt (R.Φ t) (R.φ t x) x :=
+  ((R.hφ t).continuous.integral_hasStrictDerivAt 0 x).hasDerivAt
+
+/-- The (symmetrised) row function `½⟨By, y⟩ + ⟨c, y⟩ + Σ_t ½[Φ_t(y_p + y_d) − Φ_t(y_p − y_d)]`. -/
 noncomputable def RowN.fn (R : RowN K τ) (y : EuclideanSpace ℝ K) : ℝ :=
-  1 / 2 * ⟪R.B y, y⟫ + ⟪R.c, y⟫ + ∑ t, y (R.d t) * R.φ t (y (R.p t))
+  1 / 2 * ⟪R.B y, y⟫ + ⟪R.c, y⟫ + ∑ t, 1 / 2 * (R.Φ t (R.up t y) - R.Φ t (R.um t y))
 
 /-- Its gradient is `RowN.gr`. -/
 lemma RowN.hasFDerivAt_fn (R : RowN K τ) (y : EuclideanSpace ℝ K) :
     HasFDerivAt R.fn (innerSL ℝ (R.gr y)) y := by
   have hB : HasFDerivAt (fun y => ⟪R.B y, y⟫) _ y := (R.B.hasFDerivAt (x := y)).inner ℝ (hasFDerivAt_id y)
   have hc : HasFDerivAt (fun y => ⟪R.c, y⟫) (innerSL ℝ R.c) y := (innerSL ℝ R.c).hasFDerivAt
-  have hs : HasFDerivAt (fun y : EuclideanSpace ℝ K => ∑ t, y (R.d t) * R.φ t (y (R.p t)))
-      (∑ t, (y (R.d t) • (R.D 1 t (y (R.p t)) • co (R.p t)) + R.φ t (y (R.p t)) • co (R.d t))) y := by
+  have hs : HasFDerivAt (fun y : EuclideanSpace ℝ K => ∑ t, 1 / 2 * (R.Φ t (R.up t y) - R.Φ t (R.um t y)))
+      (∑ t, (1 / 2 : ℝ) • (R.φ t (R.up t y) • R.up t - R.φ t (R.um t y) • R.um t)) y := by
     refine HasFDerivAt.fun_sum fun t _ => ?_
-    have h0 : HasDerivAt (R.φ t) (R.D 1 t (y (R.p t))) (y (R.p t)) := by
-      have h := R.hD (k := 0) (by norm_num) t (y (R.p t))
-      have e : R.D 0 t = R.φ t := iteratedDeriv_zero
-      rwa [e] at h
-    have hp : HasFDerivAt (fun y : EuclideanSpace ℝ K => y (R.p t)) (co (R.p t)) y := (co (R.p t)).hasFDerivAt
-    have hd : HasFDerivAt (fun y : EuclideanSpace ℝ K => y (R.d t)) (co (R.d t)) y := (co (R.d t)).hasFDerivAt
-    exact hd.mul (h0.comp_hasFDerivAt y hp)
+    have a1 := (R.hasDerivAt_Φ t (R.up t y)).comp_hasFDerivAt y (R.up t).hasFDerivAt
+    have a2 := (R.hasDerivAt_Φ t (R.um t y)).comp_hasFDerivAt y (R.um t).hasFDerivAt
+    exact (a1.sub a2).const_mul (1 / 2)
   have h := ((hB.const_mul (1 / 2)).add hc).add hs
   refine h.congr_fderiv ?_
   ext v
-  have hev : ∀ a : K, ⟪(ev a : EuclideanSpace ℝ K), v⟫ = v a := fun a => by
-    simp [ev, EuclideanSpace.inner_single_left]
-  have e0 : ∀ t, R.D 0 t = R.φ t := fun t => iteratedDeriv_zero
   have e1 : ⟪R.B v, y⟫ = ⟪R.B y, v⟫ := by rw [R.symB, real_inner_comm]
-  simp only [RowN.gr, el, innerSL_apply_apply, inner_add_left, sum_inner, inner_smul_left, hev, co_apply, e0,
-    _root_.add_apply, _root_.smul_apply, _root_.sum_apply,
-    ContinuousLinearMap.comp_apply, ContinuousLinearMap.prod_apply,
+  simp only [RowN.gr, RowN.sy, RowN.D_zero, innerSL_apply_apply, inner_add_left, sum_inner, inner_smul_left,
+    inner_sub_left, R.inner_vp, R.inner_vm, _root_.add_apply, _root_.smul_apply, _root_.sum_apply,
+    ContinuousLinearMap.sub_apply, ContinuousLinearMap.comp_apply, ContinuousLinearMap.prod_apply,
     fderivInnerCLM_apply, ContinuousLinearMap.id_apply, smul_eq_mul, RCLike.conj_to_real, e1]
   congr 1
-  · ring_nf
-  · exact sum_congr rfl fun t _ => by ring
+  ring_nf
 
 /-- **The row function vanishes at primal points.** -/
 lemma RowN.fn_zero {R : RowN K τ} {Y : Lay K} (h : R.Ok Y) {y : EuclideanSpace ℝ K} (hy : Y.Pr y = y) :
@@ -68,7 +67,7 @@ lemma RowN.fn_zero {R : RowN K τ} {Y : Lay K} (h : R.Ok Y) {y : EuclideanSpace 
   have hd : ∀ t, y (R.d t) = 0 := fun t => by rw [← hy]; exact h.d_zero _ t
   have h1 : ⟪R.B y, y⟫ = 0 := by rw [real_inner_comm]; exact Y.inner_pd hy hB
   have h2 : ⟪R.c, y⟫ = 0 := by rw [real_inner_comm]; exact Y.inner_pd hy h.hc
-  simp [RowN.fn, h1, h2, hd]
+  simp [RowN.fn, h1, h2, RowN.up_apply, RowN.um_apply, hd]
 
 end Row
 

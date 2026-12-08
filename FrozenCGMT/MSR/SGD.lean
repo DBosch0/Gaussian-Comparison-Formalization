@@ -54,7 +54,7 @@ theorem eqn (r : ι ⊕ κ) (a : K) :
       ((P.rw r).B (rowL r (P.core.X (σ, ρ, g))) a + (P.rw r).c a +
         ∑ t, if a = (P.rw r).d t then (P.rw r).φ t (rowL r (P.core.X (σ, ρ, g)) ((P.rw r).p t)) else 0) -
       ρ ^ 2 * ∑ b, P.Ab r a b * P.core.X (σ, ρ, g) (r, b) = 0 := by
-  have h : P.data.gradΩ (σ, ρ, g) (P.core.X (σ, ρ, g)) = 0 := (P.stat_iff _ _).2 rfl
+  have h : P.data.gradΩ (σ, ρ, g) (P.core.X (σ, ρ, g)) = 0 := (P.stat_iff _ (P.cdata.X_dual _)).2 rfl
   have h' := P.grad_apply σ ρ g (P.core.X (σ, ρ, g)) r a
   rw [h, RowN.gr_apply' _ fun t => P.dual0 σ ρ g r _ ((P.ok r).hd t)] at h'
   exact h'.symm
@@ -335,15 +335,14 @@ lemma abs_lnR (c : Fin M → Bool) (tk : Fin M × Fin 3) : |lnR c tk| ≤ 1 := b
   · rw [abs_neg]; exact abs_bv _
   · exact abs_bv _
 
-lemma bd_row {f : ℝ → ℝ} (hf : ContDiff ℝ 4 f) (hb : ∀ k ∈ ({1, 2, 3} : Finset ℕ), ∀ x,
-    |iteratedDeriv k f x| ≤ D.G.C) (hg : PolyGrowth (iteratedDeriv 4 f)) {a l : ℝ} (ha : |a| ≤ D.cm) (hl : |l| ≤ 1) :
+lemma bd_row {f : ℝ → ℝ} (hf : ContDiff ℝ 3 f) (hb : ∀ k ∈ ({1, 2, 3} : Finset ℕ), ∀ x,
+    |iteratedDeriv k f x| ≤ D.G.C) {a l : ℝ} (ha : |a| ≤ D.cm) (hl : |l| ≤ 1) :
     (∀ x, |iteratedDeriv 1 (fun x => a * f x - l * x) x| ≤ D.cm * D.G.C + 1) ∧
     (∀ x, |iteratedDeriv 2 (fun x => a * f x - l * x) x| ≤ D.cm * D.G.C) ∧
-    (∀ x, |iteratedDeriv 3 (fun x => a * f x - l * x) x| ≤ D.cm * D.G.C) ∧
-    PolyGrowth (iteratedDeriv 4 fun x => a * f x - l * x) := by
-  obtain ⟨h1, h2, h3, h4⟩ := GD.bd_aff hf hb hg a l hl
+    (∀ x, |iteratedDeriv 3 (fun x => a * f x - l * x) x| ≤ D.cm * D.G.C) := by
+  obtain ⟨h1, h2, h3⟩ := GD.bd_aff hf hb a l hl
   have h := mul_le_mul_of_nonneg_right ha D.G.C_nonneg
-  exact ⟨fun x => (h1 x).trans (by linarith), fun x => (h2 x).trans h, fun x => (h3 x).trans h, h4⟩
+  exact ⟨fun x => (h1 x).trans (by linarith), fun x => (h2 x).trans h, fun x => (h3 x).trans h⟩
 
 lemma continuous_bv_snd (t : Fin M) : Continuous fun x : Inp M => bv (x.2 t) :=
   continuous_bv.comp ((continuous_apply t).comp continuous_snd)
@@ -376,8 +375,8 @@ noncomputable def famL : RowFam (Inp M) (sgdCols M).YL (Fin M × Fin 3) where
   hc₁ := by have := D.G.C_nonneg; have := D.cm_nonneg; positivity
   hB _ := (sgdL M).norm_Js_le
   hbd x := by
-    have h := fun tk => D.bd_row (D.G.hlp x.1) (D.G.bl x.1) (D.G.gl x.1) (D.abs_cfL x.2 tk) (l := 0) (by simp)
-    exact ⟨fun tk => (h tk).1, fun tk => (h tk).2.1, fun tk => (h tk).2.2.1, fun tk => (h tk).2.2.2⟩
+    have h := fun tk => D.bd_row (D.G.hlp x.1) (D.G.bl x.1) (D.abs_cfL x.2 tk) (l := 0) (by simp)
+    exact ⟨fun tk => (h tk).1, fun tk => (h tk).2.1, fun tk => (h tk).2.2⟩
   cont_gr := cont_gr_of D.rowsL D.rowsL_ok
     (B := (sgdL M).Js) (p := fun tk => (tk.1.castSucc, Z)) (d := fun tk => (tk.1.castSucc, Fs.V))
     (fun _ => rfl) (fun _ => rfl) (fun _ => rfl) continuous_pat fun tk => by
@@ -412,8 +411,8 @@ noncomputable def famR : RowFam (Inp M) (sgdCols M).YR (Fin M × Fin 3) where
   hc₁ := by have := D.G.C_nonneg; have := D.cm_nonneg; positivity
   hB _ := (sgdR M).norm_Js_le
   hbd x := by
-    have h := fun tk => D.bd_row D.G.hrp D.G.br D.G.gr (D.abs_cfR tk) (abs_lnR x.2 tk)
-    exact ⟨fun tk => (h tk).1, fun tk => (h tk).2.1, fun tk => (h tk).2.2.1, fun tk => (h tk).2.2.2⟩
+    have h := fun tk => D.bd_row D.G.hrp D.G.br (D.abs_cfR tk) (abs_lnR x.2 tk)
+    exact ⟨fun tk => (h tk).1, fun tk => (h tk).2.1, fun tk => (h tk).2.2⟩
   cont_gr := cont_gr_of D.rowsR D.rowsR_ok
     (B := (sgdR M).Js) (p := pR') (d := dR')
     (fun _ => rfl) (fun _ => rfl) (fun _ => rfl)

@@ -272,11 +272,22 @@ theorem X_perm (V : KP S) (σ : Equiv.Perm ι) (ρ : Equiv.Perm κ) (ξ : ι →
   set x := (P.inst V ξ ς).core.X (θs 1 g) with hx
   have h0 : (P.inst V ξ ς).data.gradΩ (1, 0, g) x = 0 := by
     rw [hx, e1]; exact (P.inst V ξ ς).core.gradΩ_X _
-  refine (((P.inst V (ξ ∘ σ) (ς ∘ ρ)).stat_iff _ _).1 ?_).symm
-  rw [e1]
-  ext ⟨r, a⟩
   have hc : ∀ (r : ι ⊕ κ) (a : K), permSp σ ρ x (r, a) = x (Sum.map σ ρ r, a) := fun r a => by
     rw [← rowL_apply, rowL_permSp, rowL_apply]
+  have hxP : (S.glay ι κ).Pr x = x := (P.inst V ξ ς).cdata.X_dual _
+  have hPr : (S.glay ι κ).Pr (permSp σ ρ x) = permSp σ ρ x := by
+    ext ⟨r, a⟩
+    have hs : (S.glay ι κ).prim (r, a) = (S.glay ι κ).prim (Sum.map σ ρ r, a) := by rcases r <;> rfl
+    have h' := congrArg (fun y : EuclideanSpace ℝ ((ι ⊕ κ) × K) => y (Sum.map σ ρ r, a)) hxP
+    simp only [Lay.Pr_apply] at h'
+    rw [Lay.Pr_apply, hs, hc]
+    by_cases hp : (S.glay ι κ).prim (Sum.map σ ρ r, a) = true
+    · simp [hp]
+    · simp only [hp, if_false, Bool.false_eq_true] at h' ⊢
+      exact h'
+  refine (((P.inst V (ξ ∘ σ) (ς ∘ ρ)).stat_iff _ hPr).1 ?_).symm
+  rw [e1]
+  ext ⟨r, a⟩
   have h1 := congrArg (fun y : EuclideanSpace ℝ ((ι ⊕ κ) × K) => y (Sum.map σ ρ r, a)) h0
   simp only [MProb.grad_apply, PiLp.zero_apply] at h1
   rw [MProb.grad_apply, rowL_permSp, PiLp.zero_apply]

@@ -232,10 +232,24 @@ noncomputable def inst (V : KP S) (ξ : ι → ΞL) (ς : κ → ΞR) : MProb ι
     rcases r with i | j
     · have h := P.FL.hbd (ξ i)
       exact ⟨fun t x => (h.h1 t x).trans (le_max_left _ _), fun t x => (h.h2 t x).trans (le_max_left _ _),
-        fun t x => (h.h3 t x).trans (le_max_left _ _), h.h4⟩
+        fun t x => (h.h3 t x).trans (le_max_left _ _)⟩
     · have h := P.FR.hbd (ς j)
       exact ⟨fun t x => (h.h1 t x).trans (le_max_right _ _), fun t x => (h.h2 t x).trans (le_max_right _ _),
-        fun t x => (h.h3 t x).trans (le_max_right _ _), h.h4⟩
+        fun t x => (h.h3 t x).trans (le_max_right _ _)⟩
+
+/-- The parts of `inst` that do not depend on the row inputs. -/
+lemma inst_parts (V : KP S) (ξ : ι → ΞL) (ς : κ → ΞR) :
+    (P.inst V ξ ς).S.A = S.A ∧ (P.inst V ξ ς).S.YL.m = S.YL.m ∧ (P.inst V ξ ς).V.χR = V.χR ∧
+      (P.inst V ξ ς).V.χL = V.χL ∧ (P.inst V ξ ς).cB = max P.FL.cB P.FR.cB ∧ (P.inst V ξ ς).c₁ = P.C1 :=
+  ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
+
+/-- **`κ(θ)` does not depend on the row inputs.** -/
+lemma inst_κb (V : KP S) (ξ : ι → ΞL) (ς : κ → ΞR) (ξ' : ι → ΞL) (ς' : κ → ΞR) (θ : Frozen.Par (NC ι κ K)) :
+    (P.inst V ξ ς).core.κb θ = (P.inst V ξ' ς').core.κb θ := by
+  obtain ⟨a1, a2, a3, a4, a5, a6⟩ := P.inst_parts V ξ ς
+  obtain ⟨b1, b2, b3, b4, b5, b6⟩ := P.inst_parts V ξ' ς'
+  exact MProb.κb_congr _ _ (a1.trans b1.symm) (a2.trans b2.symm) (a3.trans b3.symm) (a4.trans b4.symm)
+    (a5.trans b5.symm) (a6.trans b6.symm) θ
 
 section Rows
 
@@ -251,7 +265,7 @@ lemma sub_Pr_noise (r : ι ⊕ κ) (g : Fin (NC ι κ K + 1) → ℝ) :
 /-- **The `L`-rows of `x_0` are the solutions of the row problems.** -/
 lemma xL_eq (i : ι) (g : Fin (NC ι κ K + 1) → ℝ) : rowL (Sum.inl i) ((P.inst V ξ ς).core.X (θs 0 g)) =
     P.FL.sol (ξ i) (-V.χR) (noiseMap ((P.inst V ξ ς).ur (Sum.inl i)) g) := by
-  refine P.FL.sol_unique V.sokL _ _ ?_
+  refine P.FL.sol_unique V.sokL _ _ ((P.inst V ξ ς).X_rowPr _ (Sum.inl i)) ?_
   have h1 := P.sub_Pr_noise V ξ ς (Sum.inl i) g
   have h2 := (P.inst V ξ ς).row_eq (Sum.inl i) g
   have h1' : noiseMap ((P.inst V ξ ς).ur (Sum.inl i)) g - S.YL.Pr (noiseMap ((P.inst V ξ ς).ur (Sum.inl i)) g) =
@@ -264,7 +278,7 @@ include hα
 /-- **The `R`-rows of `x_0` are the solutions of the row problems.** -/
 lemma xR_eq (j : κ) (g : Fin (NC ι κ K + 1) → ℝ) : rowL (Sum.inr j) ((P.inst V ξ ς).core.X (θs 0 g)) =
     P.FR.sol (ς j) (-(P.α • V.χL)) (noiseMap ((P.inst V ξ ς).ur (Sum.inr j)) g) := by
-  refine P.FR.sol_unique (V.sokR P.α) _ _ ?_
+  refine P.FR.sol_unique (V.sokR P.α) _ _ ((P.inst V ξ ς).X_rowPr _ (Sum.inr j)) ?_
   have h1 : noiseMap ((P.inst V ξ ς).ur (Sum.inr j)) g - S.YR.Pr (noiseMap ((P.inst V ξ ς).ur (Sum.inr j)) g) =
       noiseMap ((P.inst V ξ ς).ur (Sum.inr j)) g := P.sub_Pr_noise V ξ ς (Sum.inr j) g
   have h2 := (P.inst V ξ ς).row_eq (Sum.inr j) g

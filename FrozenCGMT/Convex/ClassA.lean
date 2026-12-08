@@ -37,9 +37,9 @@ instance instSCL2T (T : ℝ) : SecondCountableTopology (L2T T) := by
   infer_instance
 
 /-- The map (label, row) ↦ (label, trajectories). -/
-noncomputable def mapL {Kg : ℕ} {T : ℝ} (hT : 0 < T) :
-    ℝ × EuclideanSpace ℝ (Fin Kg ⊕ Fin Kg) →L[ℝ] ℝ × Tr2 T :=
-  (ContinuousLinearMap.id ℝ ℝ).prodMap (rdLL hT)
+noncomputable def mapL {Kg : ℕ} {T : ℝ} {Y : Type*} [NormedAddCommGroup Y] [NormedSpace ℝ Y] (hT : 0 < T) :
+    Y × EuclideanSpace ℝ (Fin Kg ⊕ Fin Kg) →L[ℝ] Y × Tr2 T :=
+  (ContinuousLinearMap.id ℝ Y).prodMap (rdLL hT)
 
 /-! ### `W₂` convergence at fixed `K` -/
 
@@ -117,15 +117,17 @@ end GalFam
 /-! ### Functionals of the empirical laws -/
 
 /-- **Uniform continuity for `W₂` on sets of bounded second moment.** -/
-def UCW2 {𝒜 : Type*} [PseudoMetricSpace 𝒜] {T : ℝ} (Φ : Measure (ℝ × Tr2 T) → Measure (Tr2 T) → 𝒜) : Prop :=
-  ∀ (m : ℝ≥0) (τ : ℝ), 0 < τ → ∃ d : ℝ, 0 < d ∧ ∀ (μ μ' : Measure (ℝ × Tr2 T)) (ν ν' : Measure (Tr2 T)),
+def UCW2 {𝒜 : Type*} [PseudoMetricSpace 𝒜] {T : ℝ} {Y : Type*} [NormedAddCommGroup Y] [MeasurableSpace Y]
+    [BorelSpace Y] [SecondCountableTopology Y] (Φ : Measure (Y × Tr2 T) → Measure (Tr2 T) → 𝒜) : Prop :=
+  ∀ (m : ℝ≥0) (τ : ℝ), 0 < τ → ∃ d : ℝ, 0 < d ∧ ∀ (μ μ' : Measure (Y × Tr2 T)) (ν ν' : Measure (Tr2 T)),
     IsProbabilityMeasure μ → IsProbabilityMeasure μ' → IsProbabilityMeasure ν → IsProbabilityMeasure ν' →
     ∫⁻ x, ‖x‖ₑ ^ 2 ∂μ ≤ m → ∫⁻ x, ‖x‖ₑ ^ 2 ∂μ' ≤ m → ∫⁻ x, ‖x‖ₑ ^ 2 ∂ν ≤ m → ∫⁻ x, ‖x‖ₑ ^ 2 ∂ν' ≤ m →
     W2.W2sq μ μ' ≤ ENNReal.ofReal d → W2.W2sq ν ν' ≤ ENNReal.ofReal d → dist (Φ μ ν) (Φ μ' ν') ≤ τ
 
 /-- The observable `Φ(μ̂^L, μ̂^R)`. -/
-noncomputable def obsΦ {𝒜 : Type*} {T : ℝ} (Φ : Measure (ℝ × Tr2 T) → Measure (Tr2 T) → 𝒜) {N M : ℕ → ℕ} (n : ℕ)
-    (ξ : Fin (N n) → ℝ) (x : Fin (N n) → Tr2 T) (y : Fin (M n) → Tr2 T) : 𝒜 :=
+noncomputable def obsΦ {𝒜 : Type*} {T : ℝ} {Y : Type*} [MeasurableSpace Y]
+    (Φ : Measure (Y × Tr2 T) → Measure (Tr2 T) → 𝒜) {N M : ℕ → ℕ} (n : ℕ)
+    (ξ : Fin (N n) → Y) (x : Fin (N n) → Tr2 T) (y : Fin (M n) → Tr2 T) : 𝒜 :=
   Φ (empM fun i => (ξ i, x i)) (empM y)
 
 /-- `W₂` between empirical laws is at most the normalised distance. -/
@@ -137,7 +139,9 @@ lemma W2_emp {E : Type*} [NormedAddCommGroup E] [MeasurableSpace E] [BorelSpace 
   exact ENNReal.ofReal_le_ofReal h
 
 /-- **Class (a) consists of uniformly continuous observables.** -/
-theorem UCW2.ucObs {𝒜 : Type*} [PseudoMetricSpace 𝒜] {T : ℝ} {Φ : Measure (ℝ × Tr2 T) → Measure (Tr2 T) → 𝒜}
+theorem UCW2.ucObs {𝒜 : Type*} [PseudoMetricSpace 𝒜] {T : ℝ} {Y : Type*} [NormedAddCommGroup Y]
+    [NormedSpace ℝ Y] [FiniteDimensional ℝ Y] [MeasurableSpace Y] [BorelSpace Y]
+    {Φ : Measure (Y × Tr2 T) → Measure (Tr2 T) → 𝒜}
     (h : UCW2 Φ) {N M : ℕ → ℕ} (hN : ∀ n, 0 < N n) (hM : ∀ n, 0 < M n) :
     UCObs (N := N) (M := M) fun n => obsΦ Φ n := by
   intro m τ hτ
@@ -278,15 +282,17 @@ section Examples
 variable {T : ℝ} {𝒜 : Type*} [NormedAddCommGroup 𝒜] [NormedSpace ℝ 𝒜] [CompleteSpace 𝒜]
 
 /-- **`n⁻¹Σ_i Θ(ξ_i, (v₁, v₂)_i)` is in class (a)** for pseudo-Lipschitz `Θ`. -/
-theorem UCW2.intL {Θ : ℝ × Tr2 T → 𝒜} {C : ℝ} (hC : 0 ≤ C) (hΘ : PLip Θ C) :
-    UCW2 fun (μ : Measure (ℝ × Tr2 T)) (_ : Measure (Tr2 T)) => ∫ x, Θ x ∂μ := by
+theorem UCW2.intL {Y : Type*} [NormedAddCommGroup Y] [NormedSpace ℝ Y] [FiniteDimensional ℝ Y]
+    [MeasurableSpace Y] [BorelSpace Y] {Θ : Y × Tr2 T → 𝒜} {C : ℝ} (hC : 0 ≤ C) (hΘ : PLip Θ C) :
+    UCW2 fun (μ : Measure (Y × Tr2 T)) (_ : Measure (Tr2 T)) => ∫ x, Θ x ∂μ := by
   intro m τ hτ
   obtain ⟨d, hd, hu⟩ := plip_W2 hC hΘ m hτ
   exact ⟨d, hd, fun μ μ' ν ν' p1 p2 _ _ m1 m2 _ _ w1 _ => hu μ μ' p1 p2 m1 m2 w1⟩
 
 /-- **`p⁻¹Σ_j Θ((w, ρ)_j)` is in class (a)** for pseudo-Lipschitz `Θ`. -/
-theorem UCW2.intR {Θ : Tr2 T → 𝒜} {C : ℝ} (hC : 0 ≤ C) (hΘ : PLip Θ C) :
-    UCW2 fun (_ : Measure (ℝ × Tr2 T)) (ν : Measure (Tr2 T)) => ∫ x, Θ x ∂ν := by
+theorem UCW2.intR {Y : Type*} [NormedAddCommGroup Y] [MeasurableSpace Y] [BorelSpace Y]
+    [SecondCountableTopology Y] {Θ : Tr2 T → 𝒜} {C : ℝ} (hC : 0 ≤ C) (hΘ : PLip Θ C) :
+    UCW2 fun (_ : Measure (Y × Tr2 T)) (ν : Measure (Tr2 T)) => ∫ x, Θ x ∂ν := by
   intro m τ hτ
   obtain ⟨d, hd, hu⟩ := plip_W2 hC hΘ m hτ
   exact ⟨d, hd, fun μ μ' ν ν' _ _ p1 p2 _ _ m1 m2 _ w1 => hu ν ν' p1 p2 m1 m2 w1⟩

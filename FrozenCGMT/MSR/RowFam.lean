@@ -4,7 +4,8 @@
 * `SOk Y S`: an Onsager matrix `S` which is symmetric, supported on primal–dual pairs and strictly causal for `Y`.
 * `RowFam Ξ Y τ`: a family of causal row functions, indexed by the row input `ξ ∈ Ξ`.
 * `sol ξ S z`: the solution of `z + ∇f_ξ(y) + S y = 0`, where `z` is a noise on the dual coordinates. It is the `m`-th
-  iterate of the update map. `sol_unique`: it is the only solution. `resp ξ S z`: the inverse of the Hessian there.
+  iterate of the update map. `sol_unique`: it is the only solution with vanishing duals. `resp ξ S z`: the inverse of
+  the Hessian there.
 * `norm_sol_le`, `norm_resp_le`: bounds. `continuous_sol`, `continuous_resp`: joint continuity in `(ξ, z)`.
 * `resp_supp`: **the response is supported on primal–dual pairs, and a primal variable responds only to sources at its
   own or an earlier level.** `resp_symm`: it is symmetric.
@@ -187,7 +188,8 @@ lemma cdata (ξ : Ξ) {S : Matrix K K ℝ} (hS : SOk Y S) (z : EK) : CData Y (F.
   nd _ := by
     show Y.Pr (z - Y.Pr z) = 0
     rw [map_sub, Y.Pr_Pr, sub_self]
-  gl x := (F.ok ξ).gl x
+  gp x := (F.ok ξ).gp x
+  sw x v := (F.ok ξ).sw x v
   caus θ := by
     intro q x y hxy i hi
     have h1 : (Y.Pr x - Y.Js ((F.R ξ).gr (Y.Pr x))) i = (Y.Pr y - Y.Js ((F.R ξ).gr (Y.Pr y))) i :=
@@ -215,10 +217,11 @@ include hS
 lemma Pr_sol : Y.Pr (F.sol ξ S z) = F.sol ξ S z := by
   rw [← F.X_data hS]; exact (F.cdata ξ hS z).X_dual _
 
-/-- **The solution is unique.** -/
-lemma sol_unique {y : EK} (h : (z - Y.Pr z) + (F.R ξ).gr y + mclm S y = 0) : y = F.sol ξ S z := by
+/-- **The solution is the only one with vanishing duals.** -/
+lemma sol_unique {y : EK} (hy : Y.Pr y = y) (h : (z - Y.Pr z) + (F.R ξ).gr y + mclm S y = 0) :
+    y = F.sol ξ S z := by
   rw [← F.X_data hS]
-  refine ((F.cdata ξ hS z).stat_iff F.cH_nonneg (F.fderiv_le ξ) θ1 (fun x y hy => (F.ok ξ).lin x y hy) y).1 ?_
+  refine ((F.cdata ξ hS z).stat_iff θ1 hy).1 ?_
   rw [grad_data]
   simpa [θ1] using h
 
