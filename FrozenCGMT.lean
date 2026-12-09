@@ -297,6 +297,10 @@ import FrozenCGMT.MSR.KolmogorovChentsov
 import FrozenCGMT.MSR.GradFlowCont
 import FrozenCGMT.Convex.GenLossCtY
 import FrozenCGMT.Convex.ClassBGen
+import FrozenCGMT.Annealed.TransferL2
+import FrozenCGMT.Annealed.BlockES
+import FrozenCGMT.Convex.ClassBBlock
+import FrozenCGMT.MSR.ObsVarBlockLam
 import FrozenCGMT.Estimates.TraceNorm
 import FrozenCGMT.Static.Shell
 import FrozenCGMT.Static.Orbit
