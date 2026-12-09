@@ -1,9 +1,8 @@
 /-
 Paper II, `prop:crossing` (zero-temperature level-crossing identity), `rem:crossing-size` and `cor:spacing`.
 
-**Status: partly proved.** Proved: Step 1 of `prop:crossing` (`interp_C2`), Steps 5 and 6, the bounds of
-`rem:crossing-size`, and `cor:spacing` (from the stub `prop_crossing`). Stubs (`sorry`): `prop_crossing`,
-`prop_crossing_jitter`.
+**Status: proved, no sorry.** All claims (`interp_C2`, `prop_crossing`, `prop_crossing_jitter`,
+`rem:crossing-size` bounds, and `cor:spacing`) are proved without `sorry` or added axioms.
 See the README, section "Paper II".
 
 Setting as in `Static/RsbGauss`: configurations on the shells, `Z = Ag`, `Ψ_Q = Bg` with `GaussRep`, `f` fixed, and
@@ -661,7 +660,1669 @@ theorem spacing_small_le [Nontrivial IR] (hnd : NonDegen A B) {t : ℝ} (ht : t 
   refine (prob_window _ (hpos x x' hne.symm) _ hh.le).trans (le_of_eq ?_)
   rw [hnorm]; ring
 
-/-- **Stub. `prop:crossing`**: under non-degeneracy, for each `t ∈ (0,1)` the limit
+section CrossingProof
+
+open scoped MatrixOrder
+
+/-- Multivariate Gaussian density `N(f, Sig)` on `ι → ℝ`. -/
+private noncomputable def gaussDens {ι : Type*} [Fintype ι] [DecidableEq ι]
+    (Sig : Matrix ι ι ℝ) (f H : ι → ℝ) : ℝ :=
+  (2 * π) ^ (-(Fintype.card ι : ℝ) / 2) * (Sig.det) ^ (-(1 : ℝ) / 2) *
+    Real.exp (-1 / 2 * ((H - f) ⬝ᵥ (Sig⁻¹ *ᵥ (H - f))))
+
+private lemma gaussDens_nonneg {ι : Type*} [Fintype ι] [DecidableEq ι]
+    {Sig : Matrix ι ι ℝ} (hSig : Sig.PosDef) (f H : ι → ℝ) : 0 ≤ gaussDens Sig f H := by
+  have hdet : 0 < Sig.det := hSig.det_pos
+  unfold gaussDens; positivity
+
+private lemma continuous_gaussDens {ι : Type*} [Fintype ι] [DecidableEq ι]
+    (Sig : Matrix ι ι ℝ) (f : ι → ℝ) : Continuous (gaussDens Sig f) := by
+  unfold gaussDens
+  refine continuous_const.mul (Real.continuous_exp.comp (continuous_const.mul ?_))
+  simp only [dotProduct, mulVec, Pi.sub_apply]
+  exact continuous_finsetSum Finset.univ fun i _ =>
+    ((continuous_apply i).sub continuous_const).mul
+      (continuous_finsetSum Finset.univ fun j _ =>
+        continuous_const.mul ((continuous_apply j).sub continuous_const))
+
+private lemma integral_exp_lin_gaussV' {E : Type*} [Fintype E] [DecidableEq E] (w : E → ℝ) :
+    ∫ x, Complex.exp ((∑ e, w e * x e : ℝ) * Complex.I) ∂(gaussV (E := E) 1) =
+      Complex.exp (-(∑ e, w e ^ 2 : ℝ) / 2) := by
+  simp_rw [Complex.ofReal_sum, Finset.sum_mul, Complex.exp_sum]
+  rw [integral_fintype_prod_eq_prod (f := fun e x => Complex.exp ((w e * x : ℝ) * Complex.I))]
+  simp_rw [Complex.ofReal_mul, ← MeasureTheory.charFun_apply_real, ProbabilityTheory.charFun_gaussianReal]
+  rw [← Complex.exp_sum]
+  congr 1
+  push_cast
+  rw [← Finset.sum_neg_distrib, Finset.sum_div]
+  refine Finset.sum_congr rfl fun e _ => by ring
+
+private lemma dot_mulVec_transpose {ι κ : Type*} [Fintype ι] [Fintype κ]
+    (M : Matrix ι κ ℝ) (c : ι → ℝ) :
+    (Mᵀ *ᵥ c) ⬝ᵥ (Mᵀ *ᵥ c) = c ⬝ᵥ ((M * Mᵀ) *ᵥ c) := by
+  simp only [dotProduct, mulVec, transpose_apply, Matrix.mul_apply, Finset.mul_sum, Finset.sum_mul]
+  rw [Finset.sum_comm]
+  refine Finset.sum_congr rfl fun i _ => ?_
+  rw [Finset.sum_comm]
+  refine Finset.sum_congr rfl fun j _ => ?_
+  exact Finset.sum_congr rfl fun r _ => by ring
+
+private lemma map_lin_gaussPi_eq_of_cov {ι : Type*} [Fintype ι] [DecidableEq ι] {N : ℕ}
+    (M : Matrix ι (Fin (N + 1)) ℝ) (S : Matrix ι ι ℝ) (hSS : S * Sᵀ = M * Mᵀ) :
+    (gaussPi (N + 1)).map (fun g => M *ᵥ g) = (gaussV (E := ι) 1).map (fun z => S *ᵥ z) := by
+  have hcM : Continuous (fun g : Fin (N + 1) → ℝ => M *ᵥ g) :=
+    continuous_pi fun i => continuous_finsetSum Finset.univ fun j _ => continuous_const.mul (continuous_apply j)
+  have hcS : Continuous (fun z : ι → ℝ => S *ᵥ z) :=
+    continuous_pi fun i => continuous_finsetSum Finset.univ fun j _ => continuous_const.mul (continuous_apply j)
+  refine Measure.ext_of_charFunDual (funext fun L => ?_)
+  rw [charFunDual_apply, charFunDual_apply,
+    MeasureTheory.integral_map hcM.aemeasurable (by fun_prop),
+    MeasureTheory.integral_map hcS.aemeasurable (by fun_prop)]
+  set c : ι → ℝ := fun i => L (Pi.single i 1)
+  have hL : ∀ x : ι → ℝ, L x = ∑ i, c i * x i := fun x => by
+    conv_lhs => rw [← Finset.univ_sum_single x]
+    rw [map_sum]
+    refine Finset.sum_congr rfl fun i _ => ?_
+    rw [show Pi.single i (x i) = x i • (Pi.single i 1 : ι → ℝ) by
+      ext j; by_cases h : j = i <;> simp [h, Pi.single_apply], map_smul, smul_eq_mul, mul_comm]
+  have hM1 : ∀ g : Fin (N + 1) → ℝ, L (M *ᵥ g) = ∑ j, (Mᵀ *ᵥ c) j * g j := fun g => by
+    rw [hL]; simp only [mulVec, dotProduct, transpose_apply, Finset.mul_sum, Finset.sum_mul]
+    rw [Finset.sum_comm]; exact Finset.sum_congr rfl fun j _ => Finset.sum_congr rfl fun i _ => by ring
+  have hS1 : ∀ z : ι → ℝ, L (S *ᵥ z) = ∑ j, (Sᵀ *ᵥ c) j * z j := fun z => by
+    rw [hL]; simp only [mulVec, dotProduct, transpose_apply, Finset.mul_sum, Finset.sum_mul]
+    rw [Finset.sum_comm]; exact Finset.sum_congr rfl fun j _ => Finset.sum_congr rfl fun i _ => by ring
+  simp_rw [hM1, hS1]
+  change ∫ g, Complex.exp ((∑ j, (Mᵀ *ᵥ c) j * g j : ℝ) * Complex.I) ∂(gaussV (E := Fin (N + 1)) 1) = _
+  rw [integral_exp_lin_gaussV', integral_exp_lin_gaussV']
+  congr 3
+  have eM : ∑ j, (Mᵀ *ᵥ c) j ^ 2 = c ⬝ᵥ ((M * Mᵀ) *ᵥ c) := by
+    simpa [dotProduct, sq] using dot_mulVec_transpose M c
+  have eS : ∑ j, (Sᵀ *ᵥ c) j ^ 2 = c ⬝ᵥ ((S * Sᵀ) *ᵥ c) := by
+    simpa [dotProduct, sq] using dot_mulVec_transpose S c
+  rw [eM, eS, hSS]
+
+private lemma gaussV_eq_withDensity {ι : Type*} [Fintype ι] [DecidableEq ι] :
+    (gaussV (E := ι) 1) = volume.withDensity (fun z : ι → ℝ =>
+      ENNReal.ofReal ((2 * π) ^ (-(Fintype.card ι : ℝ) / 2) * Real.exp (-1 / 2 * (z ⬝ᵥ z)))) := by
+  unfold gaussV
+  refine Measure.pi_eq (μ := fun _ : ι => ProbabilityTheory.gaussianReal 0 1) fun s hs => ?_
+  have hprod_eq : ∀ z : ι → ℝ,
+      ENNReal.ofReal ((2 * π) ^ (-(Fintype.card ι : ℝ) / 2) * Real.exp (-1 / 2 * (z ⬝ᵥ z))) =
+        ∏ i : ι, ENNReal.ofReal (ProbabilityTheory.gaussianPDFReal 0 1 (z i)) := fun z => by
+    rw [← ENNReal.ofReal_prod_of_nonneg (fun i _ => ProbabilityTheory.gaussianPDFReal_nonneg 0 1 (z i))]
+    congr 1
+    simp only [ProbabilityTheory.gaussianPDFReal_def, NNReal.coe_one, mul_one, sub_zero]
+    rw [Finset.prod_mul_distrib, Finset.prod_const, Finset.card_univ, ← Real.exp_sum]
+    congr 1
+    · rw [Real.sqrt_eq_rpow, ← Real.rpow_neg (by positivity : 0 ≤ 2 * π), ← Real.rpow_natCast,
+        ← Real.rpow_mul (by positivity : 0 ≤ 2 * π)]
+      congr 1; ring
+    · congr 1; simp only [dotProduct, Finset.mul_sum, ← Finset.sum_neg_distrib, sq]
+      exact Finset.sum_congr rfl fun i _ => by ring
+  rw [withDensity_apply _ (MeasurableSet.univ_pi hs)]
+  simp_rw [hprod_eq]
+  have hset : ∫⁻ z in Set.univ.pi s, ∏ i : ι, ENNReal.ofReal (ProbabilityTheory.gaussianPDFReal 0 1 (z i)) ∂volume =
+      ∫⁻ z : ι → ℝ, ∏ i : ι, ENNReal.ofReal ((s i).indicator (ProbabilityTheory.gaussianPDFReal 0 1) (z i)) ∂volume := by
+    rw [← lintegral_indicator (MeasurableSet.univ_pi hs)]
+    congr 1; ext z
+    by_cases hz : z ∈ Set.univ.pi s
+    · rw [Set.indicator_of_mem hz]
+      refine Finset.prod_congr rfl fun i _ => ?_
+      rw [Set.indicator_of_mem (hz i (Set.mem_univ i))]
+    · rw [Set.indicator_of_notMem hz]
+      simp only [Set.mem_univ_pi, not_forall] at hz
+      obtain ⟨i, hi⟩ := hz
+      symm
+      exact Finset.prod_eq_zero (Finset.mem_univ i) (by rw [Set.indicator_of_notMem hi, ENNReal.ofReal_zero])
+  rw [hset]
+  have hint1 : ∀ i : ι, Integrable (fun x : ℝ => (s i).indicator (ProbabilityTheory.gaussianPDFReal 0 1) x) volume :=
+    fun i => (ProbabilityTheory.integrable_gaussianPDFReal 0 1).indicator (hs i)
+  have hnn1 : ∀ i : ι, ∀ x : ℝ, 0 ≤ (s i).indicator (ProbabilityTheory.gaussianPDFReal 0 1) x := fun i x => by
+    by_cases hx : x ∈ s i
+    · rw [Set.indicator_of_mem hx]; exact ProbabilityTheory.gaussianPDFReal_nonneg 0 1 x
+    · rw [Set.indicator_of_notMem hx]
+  have hint_prod : Integrable (fun z : ι → ℝ => ∏ i : ι, (s i).indicator (ProbabilityTheory.gaussianPDFReal 0 1) (z i)) volume :=
+    MeasureTheory.Integrable.fintype_prod (μ := fun _ : ι => (volume : Measure ℝ))
+      (f := fun i x => (s i).indicator (ProbabilityTheory.gaussianPDFReal 0 1) x) hint1
+  have hofReal_prod : ∀ z : ι → ℝ,
+      ∏ i : ι, ENNReal.ofReal ((s i).indicator (ProbabilityTheory.gaussianPDFReal 0 1) (z i)) =
+        ENNReal.ofReal (∏ i : ι, (s i).indicator (ProbabilityTheory.gaussianPDFReal 0 1) (z i)) := fun z =>
+    (ENNReal.ofReal_prod_of_nonneg (fun i _ => hnn1 i (z i))).symm
+  simp_rw [hofReal_prod]
+  rw [← ofReal_integral_eq_lintegral_ofReal hint_prod (ae_of_all _ fun z => Finset.prod_nonneg fun i _ => hnn1 i (z i))]
+  change ENNReal.ofReal (∫ z, ∏ i : ι, (s i).indicator (ProbabilityTheory.gaussianPDFReal 0 1) (z i)
+      ∂(Measure.pi fun _ : ι => volume)) = _
+  rw [integral_fintype_prod_eq_prod (f := fun i x => (s i).indicator (ProbabilityTheory.gaussianPDFReal 0 1) x),
+    ENNReal.ofReal_prod_of_nonneg (fun i _ => integral_nonneg (hnn1 i))]
+  refine Finset.prod_congr rfl fun i _ => ?_
+  rw [ofReal_integral_eq_lintegral_ofReal (hint1 i) (ae_of_all _ (hnn1 i)),
+    ProbabilityTheory.gaussianReal_of_var_ne_zero 0 one_ne_zero, withDensity_apply _ (hs i),
+    ← lintegral_indicator (hs i)]
+  congr 1; ext x
+  by_cases hx : x ∈ s i
+  · rw [Set.indicator_of_mem hx, Set.indicator_of_mem hx]; rfl
+  · rw [Set.indicator_of_notMem hx, Set.indicator_of_notMem hx, ENNReal.ofReal_zero]
+
+private lemma map_affine_gaussPi_eq_withDensity {ι : Type*} [Fintype ι] [DecidableEq ι] {N : ℕ}
+    (M : Matrix ι (Fin (N + 1)) ℝ) (f : ι → ℝ) (hpd : (M * Mᵀ).PosDef) :
+    (gaussPi (N + 1)).map (fun g => M *ᵥ g + f) =
+      volume.withDensity (fun H => ENNReal.ofReal (gaussDens (M * Mᵀ) f H)) := by
+  set Sig := M * Mᵀ
+  set S := CFC.sqrt Sig
+  have hSp : S.PosSemidef := (CFC.sqrt_nonneg Sig).posSemidef
+  have hST : Sᵀ = S := by have := hSp.isHermitian.eq; rwa [conjTranspose_eq_transpose_of_trivial] at this
+  have hSS : S * S = Sig := CFC.sqrt_mul_sqrt_self Sig hpd.posSemidef.nonneg
+  have hSpd : S.PosDef := by
+    rw [posDef_iff_dotProduct_mulVec]
+    refine ⟨hSp.isHermitian, fun w hw => ?_⟩
+    have h1 : 0 < w ⬝ᵥ (Sig *ᵥ w) := (posDef_iff_dotProduct_mulVec.1 hpd).2 hw
+    have h2 : S *ᵥ w ≠ 0 := fun h0 => by
+      have : Sig *ᵥ w = 0 := by rw [← hSS, ← mulVec_mulVec, h0, mulVec_zero]
+      rw [this, dotProduct_zero] at h1; exact lt_irrefl 0 h1
+    have h3 : 0 ≤ w ⬝ᵥ (S *ᵥ w) := hSp.dotProduct_mulVec_nonneg w
+    rcases h3.eq_or_lt with h0 | hlt
+    · exfalso
+      set r := CFC.sqrt S
+      have hrp : r.PosSemidef := (CFC.sqrt_nonneg S).posSemidef
+      have hrT : rᵀ = r := by have := hrp.isHermitian.eq; rwa [conjTranspose_eq_transpose_of_trivial] at this
+      have hrr : r * r = S := CFC.sqrt_mul_sqrt_self S hSp.nonneg
+      have hsq : (r *ᵥ w) ⬝ᵥ (r *ᵥ w) = 0 := by
+        have h := dot_mulVec_transpose r w
+        rw [hrT, hrr] at h
+        rw [h, ← h0]
+      have hrw : r *ᵥ w = 0 := by
+        ext i
+        have := Finset.sum_eq_zero_iff_of_nonneg (fun j _ => mul_self_nonneg ((r *ᵥ w) j)) |>.1 hsq i (Finset.mem_univ i)
+        exact mul_self_eq_zero.1 this
+      exact h2 (by rw [← hrr, ← mulVec_mulVec, hrw, mulVec_zero])
+    · exact hlt
+  have hSdet : 0 < S.det := hSpd.det_pos
+  have hSu : IsUnit S.det := hSdet.ne'.isUnit
+  have hSi : S⁻¹ * S = 1 := nonsing_inv_mul S hSu
+  have hSiT : (S⁻¹)ᵀ = S⁻¹ := by rw [transpose_nonsing_inv, hST]
+  have hSigi : S⁻¹ * S⁻¹ = Sig⁻¹ := by
+    have hSigu : IsUnit Sig.det := hpd.det_pos.ne'.isUnit
+    rw [← Matrix.mul_one (S⁻¹ * S⁻¹), ← mul_nonsing_inv Sig hSigu, ← hSS,
+      ← Matrix.mul_assoc, ← Matrix.mul_assoc, Matrix.mul_assoc S⁻¹ S⁻¹ S, hSi,
+      Matrix.mul_one, hSi, Matrix.one_mul]
+  have hdet_eq : S.det ^ 2 = Sig.det := by rw [sq, ← det_mul, hSS]
+  have hcM : Continuous (fun g : Fin (N + 1) → ℝ => M *ᵥ g) :=
+    continuous_pi fun i => continuous_finsetSum Finset.univ fun j _ => continuous_const.mul (continuous_apply j)
+  have hcS : Continuous (fun z : ι → ℝ => S *ᵥ z) :=
+    continuous_pi fun i => continuous_finsetSum Finset.univ fun j _ => continuous_const.mul (continuous_apply j)
+  have hcadd : Continuous (fun H : ι → ℝ => H + f) := continuous_id.add continuous_const
+  have hstep1 : (gaussPi (N + 1)).map (fun g => M *ᵥ g + f) =
+      (gaussV (E := ι) 1).map (fun z => S *ᵥ z + f) := by
+    change (gaussPi (N + 1)).map ((fun H => H + f) ∘ (fun g => M *ᵥ g)) =
+      (gaussV (E := ι) 1).map ((fun H => H + f) ∘ (fun z => S *ᵥ z))
+    rw [← Measure.map_map hcadd.measurable hcM.measurable,
+      ← Measure.map_map hcadd.measurable hcS.measurable,
+      map_lin_gaussPi_eq_of_cov M S (by rw [hST, hSS])]
+  rw [hstep1, gaussV_eq_withDensity]
+  have hcaff : Continuous (fun z : ι → ℝ => S *ᵥ z + f) := hcadd.comp hcS
+  ext s hs
+  rw [Measure.map_apply hcaff.measurable hs,
+    withDensity_apply _ (hcaff.measurable hs), withDensity_apply _ hs]
+  rw [← lintegral_indicator (hcaff.measurable hs), ← lintegral_indicator hs]
+  have hmapT : volume.map (fun z : ι → ℝ => S *ᵥ z) = ENNReal.ofReal S.det⁻¹ • (volume : Measure (ι → ℝ)) := by
+    ext t ht
+    rw [Measure.map_apply hcS.measurable ht, Measure.smul_apply, smul_eq_mul]
+    have hpre := Measure.addHaar_preimage_linearMap (μ := (volume : Measure (ι → ℝ))) (f := Matrix.toLin' S)
+      (by rw [LinearMap.det_toLin']; exact hSdet.ne') t
+    rw [LinearMap.det_toLin', abs_of_pos (inv_pos.2 hSdet)] at hpre
+    exact hpre
+  have hmapAff : volume.map (fun z : ι → ℝ => S *ᵥ z + f) = ENNReal.ofReal S.det⁻¹ • (volume : Measure (ι → ℝ)) := by
+    have hcomp : (fun z : ι → ℝ => S *ᵥ z + f) = (fun H : ι → ℝ => H + f) ∘ (fun z : ι → ℝ => S *ᵥ z) := rfl
+    rw [hcomp, ← Measure.map_map hcadd.measurable hcS.measurable, hmapT]
+    ext t ht
+    rw [Measure.map_apply hcadd.measurable ht, Measure.smul_apply, Measure.smul_apply, smul_eq_mul, smul_eq_mul,
+      MeasureTheory.measure_preimage_add_right]
+  let g0 : (ι → ℝ) → ENNReal := fun H =>
+    s.indicator (fun H => ENNReal.ofReal ((2 * π) ^ (-(Fintype.card ι : ℝ) / 2) *
+      Real.exp (-1 / 2 * ((S⁻¹ *ᵥ (H - f)) ⬝ᵥ (S⁻¹ *ᵥ (H - f)))))) H
+  have hg0_meas : Measurable g0 := by
+    refine Measurable.indicator ?_ hs
+    refine Measurable.ennreal_ofReal (Continuous.measurable ?_)
+    have hcSinv : Continuous (fun w : ι → ℝ => S⁻¹ *ᵥ w) :=
+      continuous_pi fun i => continuous_finsetSum Finset.univ fun j _ =>
+        continuous_const.mul (continuous_apply j)
+    have hc1 : Continuous (fun H : ι → ℝ => S⁻¹ *ᵥ (H - f)) :=
+      hcSinv.comp (continuous_id.sub continuous_const)
+    refine continuous_const.mul (Real.continuous_exp.comp (continuous_const.mul ?_))
+    exact continuous_finsetSum Finset.univ fun i _ =>
+      ((continuous_apply i).comp hc1).mul ((continuous_apply i).comp hc1)
+  have hlhs : ∫⁻ z, ((fun z : ι → ℝ => S *ᵥ z + f) ⁻¹' s).indicator
+      (fun z => ENNReal.ofReal ((2 * π) ^ (-(Fintype.card ι : ℝ) / 2) * Real.exp (-1 / 2 * (z ⬝ᵥ z)))) z ∂volume =
+      ∫⁻ z, g0 (S *ᵥ z + f) ∂volume := by
+    congr 1; ext z
+    by_cases hz : S *ᵥ z + f ∈ s
+    · have hz' : z ∈ (fun z : ι → ℝ => S *ᵥ z + f) ⁻¹' s := hz
+      rw [Set.indicator_of_mem hz']
+      simp only [g0, Set.indicator_of_mem hz, add_sub_cancel_right, mulVec_mulVec, hSi, one_mulVec]
+    · have hz' : z ∉ (fun z : ι → ℝ => S *ᵥ z + f) ⁻¹' s := hz
+      rw [Set.indicator_of_notMem hz']
+      simp only [g0, Set.indicator_of_notMem hz]
+  rw [hlhs, ← lintegral_map hg0_meas hcaff.measurable, hmapAff, lintegral_smul_measure, smul_eq_mul,
+    ← lintegral_const_mul _ hg0_meas]
+  congr 1; ext H
+  by_cases hH : H ∈ s
+  · simp only [g0, Set.indicator_of_mem hH, gaussDens]
+    rw [← ENNReal.ofReal_mul (inv_nonneg.2 hSdet.le)]
+    congr 1
+    have hq : (S⁻¹ *ᵥ (H - f)) ⬝ᵥ (S⁻¹ *ᵥ (H - f)) = (H - f) ⬝ᵥ (Sig⁻¹ *ᵥ (H - f)) := by
+      have h := dot_mulVec_transpose S⁻¹ (H - f)
+      rwa [hSiT, hSigi] at h
+    have hdet_rpow : S.det⁻¹ = Sig.det ^ (-(1 : ℝ) / 2) := by
+      rw [← hdet_eq, show (-(1 : ℝ) / 2) = -(2 : ℝ)⁻¹ by norm_num, Real.rpow_neg (sq_nonneg _),
+        ← Real.rpow_natCast S.det 2, ← Real.rpow_mul hSdet.le]
+      norm_num
+    rw [hq, hdet_rpow]; ring
+  · simp [g0, Set.indicator_of_notMem hH]
+
+private lemma integral_affine_gaussPi {ι : Type*} [Fintype ι] [DecidableEq ι] {N : ℕ}
+    (M : Matrix ι (Fin (N + 1)) ℝ) (f : ι → ℝ) (hpd : (M * Mᵀ).PosDef)
+    {F : (ι → ℝ) → ℝ} (hF : AEStronglyMeasurable F (volume.withDensity (fun H => ENNReal.ofReal (gaussDens (M * Mᵀ) f H)))) :
+    ∫ g, F (M *ᵥ g + f) ∂(gaussPi (N + 1)) = ∫ H, gaussDens (M * Mᵀ) f H * F H ∂volume := by
+  have hcM : Continuous (fun g : Fin (N + 1) → ℝ => M *ᵥ g) :=
+    continuous_pi fun i => continuous_finsetSum Finset.univ fun j _ => continuous_const.mul (continuous_apply j)
+  have hc : Continuous (fun g : Fin (N + 1) → ℝ => M *ᵥ g + f) := hcM.add continuous_const
+  have h1 := MeasureTheory.integral_map hc.aemeasurable
+    (show AEStronglyMeasurable F ((gaussPi (N + 1)).map (fun g => M *ᵥ g + f)) by
+      rwa [map_affine_gaussPi_eq_withDensity M f hpd])
+  rw [← h1, map_affine_gaussPi_eq_withDensity M f hpd,
+    integral_withDensity_eq_integral_toReal_smul (continuous_gaussDens (M * Mᵀ) f).measurable.ennreal_ofReal
+      (ae_of_all _ fun _ => ENNReal.ofReal_lt_top)]
+  refine integral_congr_ae (ae_of_all _ fun H => ?_)
+  dsimp only
+  rw [ENNReal.toReal_ofReal (gaussDens_nonneg hpd f H), smul_eq_mul]
+
+private lemma gaussDens_envelope {ι : Type*} [Fintype ι] [DecidableEq ι] {N : ℕ}
+    (A B : Matrix ι (Fin (N + 1)) ℝ) (f : ι → ℝ)
+    {t₀ t₁ : ℝ} (ht₀ : 0 ≤ t₀) (ht₁ : t₁ ≤ 1) (ht : t₀ ≤ t₁)
+    (hpd : ∀ t ∈ Set.Icc t₀ t₁, ((√t • A + √(1 - t) • B) * (√t • A + √(1 - t) • B)ᵀ).PosDef) :
+    ∃ C0 > 0, ∃ c0 > 0, ∀ t ∈ Set.Icc t₀ t₁, ∀ H : ι → ℝ,
+      gaussDens ((√t • A + √(1 - t) • B) * (√t • A + √(1 - t) • B)ᵀ) f H ≤
+        C0 * Real.exp (-c0 * ∑ x : ι, (H x - f x) ^ 2) := by
+  let Sigt : ℝ → Matrix ι ι ℝ := fun t => (√t • A + √(1 - t) • B) * (√t • A + √(1 - t) • B)ᵀ
+  have hSigt_cont : Continuous Sigt := by
+    have hc1 : Continuous (fun t : ℝ => √t • A + √(1 - t) • B) := by
+      refine continuous_pi fun i => continuous_pi fun j => ?_
+      simp only [Matrix.add_apply, Matrix.smul_apply, smul_eq_mul]
+      exact (Real.continuous_sqrt.mul continuous_const).add
+        ((Real.continuous_sqrt.comp (continuous_const.sub continuous_id)).mul continuous_const)
+    refine continuous_pi fun i => continuous_pi fun j => ?_
+    simp only [Sigt, Matrix.mul_apply, transpose_apply]
+    exact continuous_finsetSum Finset.univ fun r _ =>
+      ((continuous_apply r |>.comp (continuous_apply i |>.comp hc1)).mul
+        (continuous_apply r |>.comp (continuous_apply j |>.comp hc1)))
+  have hdet_cont : Continuous (fun t => (Sigt t).det) := continuous_id.matrix_det.comp hSigt_cont
+  have hne_I : (Set.Icc t₀ t₁).Nonempty := ⟨t₀, le_rfl, ht⟩
+  obtain ⟨tm, htm, hmin_det⟩ := isCompact_Icc.exists_isMinOn hne_I hdet_cont.continuousOn
+  set d0 := (Sigt tm).det
+  have hd0 : 0 < d0 := (hpd tm htm).det_pos
+  set Λ0 : ℝ := 1 + ∑ i : ι, ∑ j : ι, (∑ r : Fin (N + 1), (|A i r| + |B i r|) * (|A j r| + |B j r|))
+  have hΛ0 : 0 < Λ0 := by
+    have : 0 ≤ ∑ i : ι, ∑ j : ι, (∑ r : Fin (N + 1), (|A i r| + |B i r|) * (|A j r| + |B j r|)) :=
+      Finset.sum_nonneg fun _ _ => Finset.sum_nonneg fun _ _ => Finset.sum_nonneg fun _ _ => by positivity
+    linarith
+  have hSig_le : ∀ t ∈ Set.Icc t₀ t₁, ∀ w : ι → ℝ, w ⬝ᵥ (Sigt t *ᵥ w) ≤ Λ0 * (w ⬝ᵥ w) := fun t htI w => by
+    have hst1 : |√t| ≤ 1 := by rw [abs_of_nonneg (Real.sqrt_nonneg _)]; exact Real.sqrt_le_one.2 (htI.2.trans ht₁)
+    have hst2 : |√(1 - t)| ≤ 1 := by
+      rw [abs_of_nonneg (Real.sqrt_nonneg _)]; exact Real.sqrt_le_one.2 (by linarith [ht₀, htI.1])
+    have hent : ∀ i j, |(Sigt t) i j| ≤ ∑ r : Fin (N + 1), (|A i r| + |B i r|) * (|A j r| + |B j r|) := fun i j => by
+      simp only [Sigt, Matrix.mul_apply, transpose_apply, Matrix.add_apply, Matrix.smul_apply, smul_eq_mul]
+      refine (Finset.abs_sum_le_sum_abs _ _).trans (Finset.sum_le_sum fun r _ => ?_)
+      rw [abs_mul]
+      have h1 : |√t * A i r + √(1 - t) * B i r| ≤ |A i r| + |B i r| := by
+        calc |√t * A i r + √(1 - t) * B i r| ≤ |√t * A i r| + |√(1 - t) * B i r| := abs_add_le _ _
+          _ = |√t| * |A i r| + |√(1 - t)| * |B i r| := by rw [abs_mul, abs_mul]
+          _ ≤ 1 * |A i r| + 1 * |B i r| := by gcongr
+          _ = |A i r| + |B i r| := by ring
+      have h2 : |√t * A j r + √(1 - t) * B j r| ≤ |A j r| + |B j r| := by
+        calc |√t * A j r + √(1 - t) * B j r| ≤ |√t * A j r| + |√(1 - t) * B j r| := abs_add_le _ _
+          _ = |√t| * |A j r| + |√(1 - t)| * |B j r| := by rw [abs_mul, abs_mul]
+          _ ≤ 1 * |A j r| + 1 * |B j r| := by gcongr
+          _ = |A j r| + |B j r| := by ring
+      exact mul_le_mul h1 h2 (abs_nonneg _) (by positivity)
+    have hcs : ∀ i j, |w i| * |w j| ≤ (w i ^ 2 + w j ^ 2) / 2 := fun i j => by
+      nlinarith [sq_nonneg (|w i| - |w j|), sq_abs (w i), sq_abs (w j)]
+    have hsum : w ⬝ᵥ (Sigt t *ᵥ w) ≤ ∑ i : ι, ∑ j : ι, |(Sigt t) i j| * (w ⬝ᵥ w) := by
+      simp only [dotProduct, mulVec, Finset.mul_sum]
+      refine Finset.sum_le_sum fun i _ => Finset.sum_le_sum fun j _ => ?_
+      have hw : w i * ((Sigt t) i j * w j) ≤ |(Sigt t) i j| * (|w i| * |w j|) := by
+        calc w i * ((Sigt t) i j * w j) ≤ |w i * ((Sigt t) i j * w j)| := le_abs_self _
+          _ = |(Sigt t) i j| * (|w i| * |w j|) := by rw [abs_mul, abs_mul]; ring
+      have hww : |w i| * |w j| ≤ ∑ x : ι, w x * w x := by
+        have hi : w i ^ 2 ≤ ∑ x : ι, w x * w x := by
+          rw [sq]; exact Finset.single_le_sum (fun x _ => mul_self_nonneg (w x)) (Finset.mem_univ i)
+        have hj : w j ^ 2 ≤ ∑ x : ι, w x * w x := by
+          rw [sq]; exact Finset.single_le_sum (fun x _ => mul_self_nonneg (w x)) (Finset.mem_univ j)
+        linarith [hcs i j]
+      rw [← Finset.mul_sum]
+      exact hw.trans (mul_le_mul_of_nonneg_left hww (abs_nonneg _))
+    have hfac : ∑ i : ι, ∑ j : ι, |(Sigt t) i j| * (w ⬝ᵥ w) = (∑ i : ι, ∑ j : ι, |(Sigt t) i j|) * (w ⬝ᵥ w) := by
+      simp_rw [← Finset.sum_mul]
+    calc w ⬝ᵥ (Sigt t *ᵥ w) ≤ (∑ i : ι, ∑ j : ι, |(Sigt t) i j|) * (w ⬝ᵥ w) := hfac ▸ hsum
+      _ ≤ Λ0 * (w ⬝ᵥ w) := by
+          refine mul_le_mul_of_nonneg_right ?_ (Finset.sum_nonneg fun _ _ => mul_self_nonneg _)
+          have h1 : ∑ i : ι, ∑ j : ι, |(Sigt t) i j| ≤
+              ∑ i : ι, ∑ j : ι, ∑ r : Fin (N + 1), (|A i r| + |B i r|) * (|A j r| + |B j r|) :=
+            Finset.sum_le_sum fun i _ => Finset.sum_le_sum fun j _ => hent i j
+          linarith
+  have hSiginv_ge : ∀ t ∈ Set.Icc t₀ t₁, ∀ v : ι → ℝ, Λ0⁻¹ * (v ⬝ᵥ v) ≤ v ⬝ᵥ ((Sigt t)⁻¹ *ᵥ v) := fun t htI v => by
+    set S := CFC.sqrt (Sigt t)
+    have hSp : S.PosSemidef := (CFC.sqrt_nonneg _).posSemidef
+    have hST : Sᵀ = S := by have := hSp.isHermitian.eq; rwa [conjTranspose_eq_transpose_of_trivial] at this
+    have hSS : S * S = Sigt t := CFC.sqrt_mul_sqrt_self _ (hpd t htI).posSemidef.nonneg
+    have hSigu : IsUnit (Sigt t).det := (hpd t htI).det_pos.ne'.isUnit
+    set u := (Sigt t)⁻¹ *ᵥ v
+    have hSu_v : S *ᵥ (S *ᵥ u) = v := by rw [mulVec_mulVec, hSS, mulVec_mulVec, mul_nonsing_inv _ hSigu, one_mulVec]
+    have h1 : v ⬝ᵥ v = (S *ᵥ u) ⬝ᵥ (Sigt t *ᵥ (S *ᵥ u)) := by
+      have h := dot_mulVec_transpose S (S *ᵥ u)
+      rwa [hST, hSS, hSu_v] at h
+    have h2 : (S *ᵥ u) ⬝ᵥ (S *ᵥ u) = v ⬝ᵥ u := by
+      have h := dot_mulVec_transpose S u
+      rw [hST, hSS] at h
+      rw [h, mulVec_mulVec, mul_nonsing_inv _ hSigu, one_mulVec, dotProduct_comm]
+    have h3 := hSig_le t htI (S *ᵥ u)
+    rw [← h1, h2] at h3
+    rw [inv_mul_le_iff₀ hΛ0]
+    exact h3
+  refine ⟨(2 * π) ^ (-(Fintype.card ι : ℝ) / 2) * d0 ^ (-(1 : ℝ) / 2), by positivity, (2 * Λ0)⁻¹, by positivity,
+    fun t htI H => ?_⟩
+  unfold gaussDens
+  have hdet_ge : d0 ≤ (Sigt t).det := isMinOn_iff.1 hmin_det t htI
+  have hdet_rpow : (Sigt t).det ^ (-(1 : ℝ) / 2) ≤ d0 ^ (-(1 : ℝ) / 2) := by
+    rw [show (-(1 : ℝ) / 2) = -(1 / 2 : ℝ) by norm_num, Real.rpow_neg (hpd t htI).det_pos.le,
+      Real.rpow_neg hd0.le]
+    exact inv_anti₀ (Real.rpow_pos_of_pos hd0 _) (Real.rpow_le_rpow hd0.le hdet_ge (by norm_num))
+  have hexp : Real.exp (-1 / 2 * ((H - f) ⬝ᵥ ((Sigt t)⁻¹ *ᵥ (H - f)))) ≤
+      Real.exp (-(2 * Λ0)⁻¹ * ∑ x : ι, (H x - f x) ^ 2) := by
+    apply Real.exp_le_exp.2
+    have hq := hSiginv_ge t htI (H - f)
+    have hsq : (H - f) ⬝ᵥ (H - f) = ∑ x : ι, (H x - f x) ^ 2 := by simp [dotProduct, sq]
+    rw [hsq] at hq
+    have hinv : (2 * Λ0)⁻¹ = 1 / 2 * Λ0⁻¹ := by field_simp [hΛ0.ne']
+    rw [hinv]
+    linarith
+  have hc1 : 0 ≤ (2 * π) ^ (-(Fintype.card ι : ℝ) / 2) := by positivity
+  exact mul_le_mul (mul_le_mul_of_nonneg_left hdet_rpow hc1) hexp (Real.exp_nonneg _) (by positivity)
+
+/-- Insert value `u` at coordinate `x₂` into a vector on `{x // x ≠ x₂}`. -/
+private def ins {ι : Type*} [DecidableEq ι] (x₂ : ι) (y : {x : ι // x ≠ x₂} → ℝ) (u : ℝ) : ι → ℝ :=
+  fun x => if h : x = x₂ then u else y ⟨x, h⟩
+
+private lemma integral_split_coord {ι : Type*} [Fintype ι] [DecidableEq ι] (x₂ : ι)
+    {F : (ι → ℝ) → ℝ} (hF : Integrable F volume) :
+    ∫ H : ι → ℝ, F H ∂volume =
+      ∫ y : {x : ι // x ≠ x₂} → ℝ, ∫ u : ℝ, F (ins x₂ y u) ∂volume ∂volume := by
+  let p : ι → Prop := fun x => x ≠ x₂
+  have hmp1 := MeasureTheory.measurePreserving_piEquivPiSubtypeProd (fun _ : ι => (volume : Measure ℝ)) p
+  let _ : Unique {x : ι // ¬ p x} := ⟨⟨⟨x₂, not_not.2 rfl⟩⟩, fun ⟨x, hx⟩ => Subtype.ext (not_not.1 hx)⟩
+  let e2 : ({x : ι // ¬ p x} → ℝ) ≃ᵐ ℝ := MeasurableEquiv.piUnique (fun _ : {x : ι // ¬ p x} => ℝ)
+  have hmp2 : MeasurePreserving e2 (Measure.pi fun _ : {x : ι // ¬ p x} => (volume : Measure ℝ)) volume :=
+    MeasureTheory.measurePreserving_piUnique (fun _ : {x : ι // ¬ p x} => (volume : Measure ℝ))
+  let e : (ι → ℝ) ≃ᵐ ({x : ι // x ≠ x₂} → ℝ) × ℝ :=
+    (MeasurableEquiv.piEquivPiSubtypeProd (fun _ : ι => ℝ) p).trans (MeasurableEquiv.prodCongr (MeasurableEquiv.refl _) e2)
+  have hmp : MeasurePreserving e (volume : Measure (ι → ℝ)) (volume.prod volume) :=
+    (MeasurePreserving.prod (MeasurePreserving.id _) hmp2).comp hmp1
+  have he_symm : ∀ (yu : ({x : ι // x ≠ x₂} → ℝ) × ℝ), e.symm yu = ins x₂ yu.1 yu.2 := fun ⟨y, u⟩ => by
+    ext x
+    by_cases hx : x = x₂
+    · subst hx
+      change (if h : x ≠ x then y ⟨x, h⟩ else u) = ins x y u x
+      simp [ins]
+    · change (if h : x ≠ x₂ then y ⟨x, h⟩ else u) = ins x₂ y u x
+      simp [ins, hx]
+  have hF' : Integrable (fun yu : ({x : ι // x ≠ x₂} → ℝ) × ℝ => F (ins x₂ yu.1 yu.2)) (volume.prod volume) := by
+    have h := (hmp.symm.integrable_comp_emb e.symm.measurableEmbedding).2 hF
+    simpa only [Function.comp_def, he_symm] using h
+  have h1 : ∫ H : ι → ℝ, F H ∂volume = ∫ yu : ({x : ι // x ≠ x₂} → ℝ) × ℝ, F (ins x₂ yu.1 yu.2) ∂(volume.prod volume) := by
+    have h2 := MeasureTheory.integral_map hmp.measurable.aemeasurable
+      (by rw [hmp.map_eq]; exact hF'.aestronglyMeasurable)
+    rw [hmp.map_eq] at h2
+    rw [h2]
+    congr 1; ext H
+    rw [← he_symm, e.symm_apply_apply]
+  rw [h1, MeasureTheory.integral_prod _ hF']
+
+end CrossingProof
+
+private lemma volume_tieHyperplanes_zero {α : Type*} [Fintype α] [DecidableEq α] :
+    (volume : Measure (α → ℝ)) {y : α → ℝ | ∃ a b : α, a ≠ b ∧ y a = y b} = 0 := by
+  have hsub : {y : α → ℝ | ∃ a b : α, a ≠ b ∧ y a = y b} =
+      ⋃ a : α, ⋃ b ∈ (Finset.univ.erase a : Finset α), {y : α → ℝ | y a = y b} := by
+    ext y; simp only [Set.mem_ofPred_eq, Set.mem_iUnion, Finset.mem_erase, Finset.mem_univ, and_true, exists_prop]
+    exact ⟨fun ⟨a, b, hab, heq⟩ => ⟨a, b, hab.symm, heq⟩, fun ⟨a, b, hba, heq⟩ => ⟨a, b, hba.symm, heq⟩⟩
+  rw [hsub]
+  refine measure_iUnion_null fun a => measure_iUnion_null fun b => measure_iUnion_null fun hb => ?_
+  have hab : a ≠ b := (Finset.mem_erase.1 hb).1.symm
+  let S : Submodule ℝ (α → ℝ) := LinearMap.ker (LinearMap.proj (R := ℝ) (φ := fun _ : α => ℝ) a -
+    LinearMap.proj (R := ℝ) (φ := fun _ : α => ℝ) b)
+  have hS_eq : (S : Set (α → ℝ)) = {y : α → ℝ | y a = y b} := by
+    ext y; simp [S, sub_eq_zero]
+  have hS_ne : S ≠ ⊤ := fun htop => by
+    have hmem : (Pi.single a (1 : ℝ) : α → ℝ) ∈ S := by rw [htop]; trivial
+    rw [SetLike.mem_coe.symm, hS_eq] at hmem
+    simp [Pi.single_apply, hab] at hmem
+  rw [← hS_eq]
+  exact Measure.addHaar_submodule volume S hS_ne
+
+private lemma integrable_exp_neg_sq_pi {α : Type*} [Fintype α] [DecidableEq α] {c0 : ℝ} (hc0 : 0 < c0)
+    (f : α → ℝ) :
+    Integrable (fun y : α → ℝ => Real.exp (-c0 * ∑ x : α, (y x - f x) ^ 2)) volume := by
+  have hprod : (fun y : α → ℝ => Real.exp (-c0 * ∑ x : α, (y x - f x) ^ 2)) =
+      fun y => ∏ x : α, Real.exp (-c0 * (y x - f x) ^ 2) := by
+    ext y; rw [Finset.mul_sum, Real.exp_sum]
+  rw [hprod]
+  exact MeasureTheory.Integrable.fintype_prod (μ := fun _ : α => (volume : Measure ℝ))
+    (f := fun x u => Real.exp (-c0 * (u - f x) ^ 2)) fun x =>
+      (integrable_exp_neg_mul_sq hc0).comp_sub_right (f x)
+
+private lemma integrable_exp_neg_abs : Integrable (fun v : ℝ => Real.exp (-|v|)) volume := by
+  have h1 : IntegrableOn (fun v : ℝ => Real.exp (-v)) (Set.Ici 0) volume :=
+    (integrableOn_exp_neg_Ioi 0).congr_set_ae Ioi_ae_eq_Ici.symm
+  have h2 : IntegrableOn (fun v : ℝ => Real.exp v) (Set.Iic 0) volume := by
+    have hneg : IntegrableOn (fun x : ℝ => Real.exp (- -x)) ((fun x : ℝ => -x) ⁻¹' Set.Ioi 0) volume :=
+      (integrableOn_exp_neg_Ioi 0).comp_neg
+    have hset : (fun x : ℝ => -x) ⁻¹' Set.Ioi (0 : ℝ) = Set.Iio 0 := by ext x; simp
+    rw [hset] at hneg
+    exact (hneg.congr_fun (fun x _ => by simp) measurableSet_Iio).congr_set_ae Iio_ae_eq_Iic.symm
+  rw [← integrableOn_univ, ← Set.Iic_union_Ici (a := (0 : ℝ))]
+  refine (h2.congr_fun (fun v hv => by rw [abs_of_nonpos hv, neg_neg]) measurableSet_Iic).union
+    (h1.congr_fun (fun v hv => by rw [abs_of_nonneg hv]) measurableSet_Ici)
+
+private lemma integral_logistic_deriv :
+    ∫ v : ℝ, Real.exp (-v) / (1 + Real.exp (-v)) ^ 2 ∂volume = 1 := by
+  let F : ℝ → ℝ := fun v => (1 + Real.exp (-v))⁻¹
+  have hderiv : ∀ v : ℝ, HasDerivAt F (Real.exp (-v) / (1 + Real.exp (-v)) ^ 2) v := fun v => by
+    have h1 : HasDerivAt (fun x : ℝ => 1 + Real.exp (-x)) (-Real.exp (-v)) v := by
+      simpa using (Real.hasDerivAt_exp (-v)).comp v (hasDerivAt_neg v) |>.const_add 1
+    have hne : 1 + Real.exp (-v) ≠ 0 := by positivity
+    convert h1.inv hne using 1
+    ring
+  have hbot : Tendsto F atBot (𝓝 0) := by
+    have h1 : Tendsto (fun v : ℝ => Real.exp (-v)) atBot atTop :=
+      Real.tendsto_exp_atTop.comp tendsto_neg_atBot_atTop
+    have h2 : Tendsto (fun v : ℝ => 1 + Real.exp (-v)) atBot atTop :=
+      Filter.tendsto_atTop_add_const_left _ 1 h1
+    exact tendsto_inv_atTop_zero.comp h2
+  have htop : Tendsto F atTop (𝓝 1) := by
+    have h1 : Tendsto (fun v : ℝ => Real.exp (-v)) atTop (𝓝 0) :=
+      Real.tendsto_exp_atBot.comp tendsto_neg_atTop_atBot
+    have h2 : Tendsto (fun v : ℝ => 1 + Real.exp (-v)) atTop (𝓝 1) := by
+      simpa using h1.const_add 1
+    simpa using h2.inv₀ one_ne_zero
+  have hcont : Continuous (fun v : ℝ => Real.exp (-v) / (1 + Real.exp (-v)) ^ 2) :=
+    (Real.continuous_exp.comp continuous_neg).div
+      ((continuous_const.add (Real.continuous_exp.comp continuous_neg)).pow 2) (fun _ => by positivity)
+  have hint : Integrable (fun v : ℝ => Real.exp (-v) / (1 + Real.exp (-v)) ^ 2) volume := by
+    refine integrable_exp_neg_abs.mono' hcont.aestronglyMeasurable (ae_of_all _ fun v => ?_)
+    rw [Real.norm_eq_abs, abs_of_nonneg (by positivity)]
+    have he : 0 < Real.exp (-v) := Real.exp_pos _
+    by_cases hv : 0 ≤ v
+    · rw [abs_of_nonneg hv]
+      have h1 : (1 : ℝ) ≤ (1 + Real.exp (-v)) ^ 2 := by nlinarith
+      exact div_le_self he.le h1
+    · rw [abs_of_neg (lt_of_not_ge hv), neg_neg]
+      have h1 : Real.exp (-v) ^ 2 ≤ (1 + Real.exp (-v)) ^ 2 := by nlinarith
+      calc Real.exp (-v) / (1 + Real.exp (-v)) ^ 2 ≤ Real.exp (-v) / Real.exp (-v) ^ 2 :=
+            div_le_div_of_nonneg_left he.le (by positivity) h1
+        _ = Real.exp v := by rw [sq, div_mul_eq_div_div, div_self he.ne', one_div, ← Real.exp_neg, neg_neg]
+  simpa using MeasureTheory.integral_of_hasDerivAt_of_tendsto hderiv hint hbot htop
+
+/-- Key uniform bound for `m = 1`: `w(x₁) w(x₂) ≤ exp(-|β(H(x₂) − H(x₁))|)` for any `x₁, x₂` and `β > 0`. -/
+private lemma wt_pair_le_exp {β : ℝ} (hβ : 0 < β) (H : IL × IR → ℝ) (x₁ x₂ : IL × IR) :
+    wt β 1 H x₁ * wt β 1 H x₂ ≤ Real.exp (-|β * (H x₂ - H x₁)|) := by
+  have h1 : ∀ R L, β * H (L, R) ≤ lz β H R := fun R L => by
+    rw [lz, ← Real.log_exp (β * H (L, R))]
+    exact Real.log_le_log (Real.exp_pos _) (Finset.single_le_sum (fun _ _ => (Real.exp_pos _).le) (Finset.mem_univ L))
+  have h2 : ∀ R, -lz β H R ≤ lo β 1 H := fun R => by
+    rw [lo, ← Real.log_exp (-lz β H R)]
+    refine Real.log_le_log (Real.exp_pos _) ?_
+    simpa using Finset.single_le_sum (f := fun R' => Real.exp (-(1 : ℝ) * lz β H R'))
+      (fun _ _ => (Real.exp_pos _).le) (Finset.mem_univ R)
+  have hpw_le1 : ∀ R, pw β 1 H R ≤ 1 := fun R => by
+    rw [pw, Real.exp_le_one_iff]; linarith [h2 R]
+  have hom_le1 : ∀ R L, om β H R L ≤ 1 := fun R L => by
+    rw [om, Real.exp_le_one_iff]; linarith [h1 R L]
+  have hprod1 : pw β 1 H x₁.2 * om β H x₂.2 x₂.1 ≤ Real.exp (β * (H x₂ - H x₁)) := by
+    rw [pw, om, ← Real.exp_add]
+    apply Real.exp_le_exp.2
+    have := h2 x₂.2; have := h1 x₁.2 x₁.1
+    linarith
+  have hprod2 : pw β 1 H x₂.2 * om β H x₁.2 x₁.1 ≤ Real.exp (β * (H x₁ - H x₂)) := by
+    rw [pw, om, ← Real.exp_add]
+    apply Real.exp_le_exp.2
+    have := h2 x₁.2; have := h1 x₂.2 x₂.1
+    linarith
+  have hwt_eq : wt β 1 H x₁ * wt β 1 H x₂ =
+      (pw β 1 H x₁.2 * om β H x₂.2 x₂.1) * (pw β 1 H x₂.2 * om β H x₁.2 x₁.1) := by
+    simp only [wt]; ring
+  rw [hwt_eq]
+  have hp1 : 0 ≤ pw β 1 H x₁.2 * om β H x₂.2 x₂.1 := mul_nonneg (pw_pos _ _ _ _).le (om_pos _ _ _ _).le
+  have hp2 : 0 ≤ pw β 1 H x₂.2 * om β H x₁.2 x₁.1 := mul_nonneg (pw_pos _ _ _ _).le (om_pos _ _ _ _).le
+  have hle1 : pw β 1 H x₁.2 * om β H x₂.2 x₂.1 ≤ 1 := mul_le_one₀ (hpw_le1 _) (om_pos _ _ _ _).le (hom_le1 _ _)
+  have hle2 : pw β 1 H x₂.2 * om β H x₁.2 x₁.1 ≤ 1 := mul_le_one₀ (hpw_le1 _) (om_pos _ _ _ _).le (hom_le1 _ _)
+  by_cases hsign : 0 ≤ β * (H x₂ - H x₁)
+  · rw [abs_of_nonneg hsign]
+    have : -(β * (H x₂ - H x₁)) = β * (H x₁ - H x₂) := by ring
+    rw [this]
+    exact (mul_le_of_le_one_left hp2 hle1).trans hprod2
+  · rw [abs_of_neg (lt_of_not_ge hsign), neg_neg]
+    exact (mul_le_of_le_one_right hp1 hle2).trans hprod1
+
+/-- The open set of `H_{-x₂}` where `(x₁, x₂)` is the unique top-two competing pair when `H(x₂) = H(x₁)`. -/
+private def tieSet (x₁ x₂ : IL × IR) (hx : x₁ ≠ x₂) : Set ({x : IL × IR // x ≠ x₂} → ℝ) :=
+  {y | (∀ L, (hL : L ≠ x₁.1) → ∀ hne : (L, x₁.2) ≠ x₂, y ⟨(L, x₁.2), hne⟩ < y ⟨x₁, hx⟩) ∧
+       (∀ L, (hL : L ≠ x₂.1) → y ⟨(L, x₂.2), fun h => hL (congrArg Prod.fst h)⟩ < y ⟨x₁, hx⟩) ∧
+       (∀ R, (hR1 : R ≠ x₁.2) → (hR2 : R ≠ x₂.2) →
+         ∃ L, y ⟨x₁, hx⟩ < y ⟨(L, R), fun h => hR2 (congrArg Prod.snd h)⟩)}
+
+private lemma isOpen_tieSet (x₁ x₂ : IL × IR) (hx : x₁ ≠ x₂) : IsOpen (tieSet x₁ x₂ hx) := by
+  have h1 : IsOpen {y : {x : IL × IR // x ≠ x₂} → ℝ |
+      ∀ L, (hL : L ≠ x₁.1) → ∀ hne : (L, x₁.2) ≠ x₂, y ⟨(L, x₁.2), hne⟩ < y ⟨x₁, hx⟩} := by
+    have heq : {y : {x : IL × IR // x ≠ x₂} → ℝ |
+        ∀ L, (hL : L ≠ x₁.1) → ∀ hne : (L, x₁.2) ≠ x₂, y ⟨(L, x₁.2), hne⟩ < y ⟨x₁, hx⟩} =
+        ⋂ L : IL, ⋂ (_ : L ≠ x₁.1), ⋂ (hne : (L, x₁.2) ≠ x₂),
+          {y : {x : IL × IR // x ≠ x₂} → ℝ | y ⟨(L, x₁.2), hne⟩ < y ⟨x₁, hx⟩} := by ext y; simp
+    rw [heq]
+    exact isOpen_iInter_of_finite fun L => isOpen_iInter_of_finite fun _ => isOpen_iInter_of_finite fun _ =>
+      isOpen_lt (continuous_apply _) (continuous_apply _)
+  have h2 : IsOpen {y : {x : IL × IR // x ≠ x₂} → ℝ |
+      ∀ L, (hL : L ≠ x₂.1) → y ⟨(L, x₂.2), fun h => hL (congrArg Prod.fst h)⟩ < y ⟨x₁, hx⟩} := by
+    have heq : {y : {x : IL × IR // x ≠ x₂} → ℝ |
+        ∀ L, (hL : L ≠ x₂.1) → y ⟨(L, x₂.2), fun h => hL (congrArg Prod.fst h)⟩ < y ⟨x₁, hx⟩} =
+        ⋂ L : IL, ⋂ (hL : L ≠ x₂.1),
+          {y : {x : IL × IR // x ≠ x₂} → ℝ | y ⟨(L, x₂.2), fun h => hL (congrArg Prod.fst h)⟩ < y ⟨x₁, hx⟩} := by
+      ext y; simp
+    rw [heq]
+    exact isOpen_iInter_of_finite fun L => isOpen_iInter_of_finite fun _ =>
+      isOpen_lt (continuous_apply _) (continuous_apply _)
+  have h3 : IsOpen {y : {x : IL × IR // x ≠ x₂} → ℝ |
+      ∀ R, (hR1 : R ≠ x₁.2) → (hR2 : R ≠ x₂.2) →
+        ∃ L, y ⟨x₁, hx⟩ < y ⟨(L, R), fun h => hR2 (congrArg Prod.snd h)⟩} := by
+    have heq : {y : {x : IL × IR // x ≠ x₂} → ℝ |
+        ∀ R, (hR1 : R ≠ x₁.2) → (hR2 : R ≠ x₂.2) →
+          ∃ L, y ⟨x₁, hx⟩ < y ⟨(L, R), fun h => hR2 (congrArg Prod.snd h)⟩} =
+        ⋂ R : IR, ⋂ (hR1 : R ≠ x₁.2), ⋂ (hR2 : R ≠ x₂.2),
+          ⋃ L : IL, {y : {x : IL × IR // x ≠ x₂} → ℝ | y ⟨x₁, hx⟩ < y ⟨(L, R), fun h => hR2 (congrArg Prod.snd h)⟩} := by
+      ext y; simp
+    rw [heq]
+    exact isOpen_iInter_of_finite fun R => isOpen_iInter_of_finite fun _ => isOpen_iInter_of_finite fun _ =>
+      isOpen_iUnion fun L => isOpen_lt (continuous_apply _) (continuous_apply _)
+  exact h1.inter (h2.inter h3)
+
+/-- The surface integral `∫_{tieSet x₁ x₂} p(H_{x₂ ← H(x₁)}) dH_{-x₂}` for an ordered pair `x₁ ≠ x₂`. -/
+private noncomputable def crossingPair (Sig : Matrix (IL × IR) (IL × IR) ℝ) (f : IL × IR → ℝ)
+    (x₁ x₂ : IL × IR) (hx : x₁ ≠ x₂) : ℝ :=
+  ∫ y : {x : IL × IR // x ≠ x₂} → ℝ,
+    (tieSet x₁ x₂ hx).indicator (fun y => gaussDens Sig f (ins x₂ y (y ⟨x₁, hx⟩))) y ∂volume
+
+/-- The explicit limit `J(t)` of `prop:crossing`. -/
+private noncomputable def crossingJ (P : IL × IR → IL × IR → ℝ)
+    (A B : Matrix (IL × IR) (Fin (N + 1)) ℝ) (f : IL × IR → ℝ) (t : ℝ) : ℝ :=
+  ∑ x₁ : IL × IR, ∑ x₂ : IL × IR,
+    if h : x₁.2 ≠ x₂.2 then
+      P x₁ x₂ * crossingPair ((√t • A + √(1 - t) • B) * (√t • A + √(1 - t) • B)ᵀ) f x₁ x₂
+        (fun he => h (congrArg Prod.snd he))
+    else 0
+
+/-- Pointwise limit as `β → +∞` of `w(x₁) w(x₂)` at `H = ins x₂ y (y x₁ + v / β)`. -/
+private lemma tendsto_wt_pair {x₁ x₂ : IL × IR} (hRne : x₁.2 ≠ x₂.2)
+    {y : {x : IL × IR // x ≠ x₂} → ℝ}
+    (hnotie : ∀ a b : {x : IL × IR // x ≠ x₂}, a ≠ b → y a ≠ y b) (v : ℝ) :
+    let hx : x₁ ≠ x₂ := fun he => hRne (congrArg Prod.snd he)
+    Tendsto (fun β : ℝ => wt β 1 (ins x₂ y (y ⟨x₁, hx⟩ + v / β)) x₁ *
+        wt β 1 (ins x₂ y (y ⟨x₁, hx⟩ + v / β)) x₂)
+      atTop (𝓝 ((tieSet x₁ x₂ hx).indicator (fun _ => Real.exp (-v) / (1 + Real.exp (-v)) ^ 2) y)) := by
+  intro hx
+  set y1 := y ⟨x₁, hx⟩
+  let Hβ : ℝ → IL × IR → ℝ := fun β => ins x₂ y (y1 + v / β)
+  have hH1 : ∀ β, Hβ β x₁ = y1 := fun β => by simp only [Hβ, ins, dif_neg hx]; rfl
+  have hH2 : ∀ β, Hβ β x₂ = y1 + v / β := fun β => by simp [Hβ, ins]
+  by_cases hy : y ∈ tieSet x₁ x₂ hx
+  · rw [Set.indicator_of_mem hy]
+    obtain ⟨hL1, hL2, hRo⟩ := hy
+    -- (a) `lz β (Hβ β) x₁.2 - β * y1 → 0`
+    have hlz1 : Tendsto (fun β => lz β (Hβ β) x₁.2 - β * y1) atTop (𝓝 0) := by
+      have heq : ∀ β, lz β (Hβ β) x₁.2 - β * y1 =
+          Real.log (1 + ∑ L ∈ Finset.univ.erase x₁.1, Real.exp (β * (Hβ β (L, x₁.2) - y1))) := fun β => by
+        rw [lz, ← Real.log_exp (β * y1), ← Real.log_div (zsum_pos β (Hβ β) x₁.2).ne' (Real.exp_pos _).ne']
+        congr 1
+        rw [← Finset.add_sum_erase _ _ (Finset.mem_univ x₁.1), add_div, Finset.sum_div, hH1,
+          div_self (Real.exp_pos _).ne']
+        congr 1; refine Finset.sum_congr rfl fun L _ => by rw [← Real.exp_sub, mul_sub]
+      simp_rw [heq]
+      have hsum0 : Tendsto (fun β => ∑ L ∈ Finset.univ.erase x₁.1, Real.exp (β * (Hβ β (L, x₁.2) - y1)))
+          atTop (𝓝 0) := by
+        have h := tendsto_finsetSum (Finset.univ.erase x₁.1) (f := fun L β => Real.exp (β * (Hβ β (L, x₁.2) - y1)))
+          (a := fun _ => (0 : ℝ)) fun L hL => by
+            have hLne : L ≠ x₁.1 := (Finset.mem_erase.1 hL).1
+            have hne2 : (L, x₁.2) ≠ x₂ := fun h => hRne (by rw [← h])
+            have hlt : y ⟨(L, x₁.2), hne2⟩ - y1 < 0 := sub_neg.2 (hL1 L hLne hne2)
+            have hH : ∀ β, Hβ β (L, x₁.2) = y ⟨(L, x₁.2), hne2⟩ := fun β => by simp only [Hβ, ins, dif_neg hne2]
+            simp_rw [hH]
+            exact Real.tendsto_exp_atBot.comp (Filter.Tendsto.atTop_mul_const_of_neg hlt tendsto_id)
+        simpa only [Finset.sum_const_zero] using h
+      have h1add : Tendsto (fun β => 1 + ∑ L ∈ Finset.univ.erase x₁.1, Real.exp (β * (Hβ β (L, x₁.2) - y1)))
+          atTop (𝓝 1) := by simpa only [add_zero] using hsum0.const_add 1
+      simpa only [Function.comp_def, Real.log_one] using (Real.continuousAt_log one_ne_zero).tendsto.comp h1add
+    -- (b) `lz β (Hβ β) x₂.2 - β * y1 → v`
+    have hlz2 : Tendsto (fun β => lz β (Hβ β) x₂.2 - β * y1) atTop (𝓝 v) := by
+      have heq : ∀ᶠ β : ℝ in atTop, lz β (Hβ β) x₂.2 - β * y1 =
+          Real.log (Real.exp v + ∑ L ∈ Finset.univ.erase x₂.1, Real.exp (β * (Hβ β (L, x₂.2) - y1))) := by
+        filter_upwards [Filter.eventually_gt_atTop (0 : ℝ)] with β hβ
+        rw [lz, ← Real.log_exp (β * y1), ← Real.log_div (zsum_pos β (Hβ β) x₂.2).ne' (Real.exp_pos _).ne']
+        congr 1
+        rw [← Finset.add_sum_erase _ _ (Finset.mem_univ x₂.1), add_div, Finset.sum_div, hH2,
+          ← Real.exp_sub, mul_add, mul_div_cancel₀ v hβ.ne', add_sub_cancel_left]
+        congr 1; refine Finset.sum_congr rfl fun L _ => by rw [← Real.exp_sub, mul_sub]
+      refine Filter.Tendsto.congr' (heq.mono fun _ h => h.symm) ?_
+      have hsum0 : Tendsto (fun β => ∑ L ∈ Finset.univ.erase x₂.1, Real.exp (β * (Hβ β (L, x₂.2) - y1)))
+          atTop (𝓝 0) := by
+        have h := tendsto_finsetSum (Finset.univ.erase x₂.1) (f := fun L β => Real.exp (β * (Hβ β (L, x₂.2) - y1)))
+          (a := fun _ => (0 : ℝ)) fun L hL => by
+            have hLne : L ≠ x₂.1 := (Finset.mem_erase.1 hL).1
+            have hne2 : (L, x₂.2) ≠ x₂ := fun h => hLne (congrArg Prod.fst h)
+            have hlt : y ⟨(L, x₂.2), hne2⟩ - y1 < 0 := sub_neg.2 (hL2 L hLne)
+            have hH : ∀ β, Hβ β (L, x₂.2) = y ⟨(L, x₂.2), hne2⟩ := fun β => by simp only [Hβ, ins, dif_neg hne2]
+            simp_rw [hH]
+            exact Real.tendsto_exp_atBot.comp (Filter.Tendsto.atTop_mul_const_of_neg hlt tendsto_id)
+        simpa only [Finset.sum_const_zero] using h
+      have hadd : Tendsto (fun β => Real.exp v + ∑ L ∈ Finset.univ.erase x₂.1, Real.exp (β * (Hβ β (L, x₂.2) - y1)))
+          atTop (𝓝 (Real.exp v)) := by simpa only [add_zero] using hsum0.const_add (Real.exp v)
+      simpa only [Function.comp_def, Real.log_exp] using (Real.continuousAt_log (Real.exp_pos v).ne').tendsto.comp hadd
+    -- (c) For `R ∉ {x₁.2, x₂.2}`, `exp(-(lz β (Hβ β) R - β * y1)) → 0`
+    have hRo0 : ∀ R : IR, R ≠ x₁.2 → R ≠ x₂.2 →
+        Tendsto (fun β => Real.exp (-(lz β (Hβ β) R - β * y1))) atTop (𝓝 0) := fun R hR1 hR2 => by
+      obtain ⟨L, hLgt⟩ := hRo R hR1 hR2
+      have hne2 : (L, R) ≠ x₂ := fun h => hR2 (congrArg Prod.snd h)
+      have hH : ∀ β, Hβ β (L, R) = y ⟨(L, R), hne2⟩ := fun β => by simp [Hβ, ins, hne2]
+      have hle : ∀ β, Real.exp (-(lz β (Hβ β) R - β * y1)) ≤ Real.exp (-(β * (y ⟨(L, R), hne2⟩ - y1))) := fun β => by
+        apply Real.exp_le_exp.2
+        have hlz_ge : β * Hβ β (L, R) ≤ lz β (Hβ β) R := by
+          rw [lz, ← Real.log_exp (β * Hβ β (L, R))]
+          exact Real.log_le_log (Real.exp_pos _)
+            (Finset.single_le_sum (fun _ _ => (Real.exp_pos _).le) (Finset.mem_univ L))
+        rw [hH] at hlz_ge; linarith
+      have hlim : Tendsto (fun β : ℝ => Real.exp (-(β * (y ⟨(L, R), hne2⟩ - y1)))) atTop (𝓝 0) := by
+        have hpos : 0 < y ⟨(L, R), hne2⟩ - y1 := sub_pos.2 hLgt
+        exact Real.tendsto_exp_atBot.comp (tendsto_neg_atTop_atBot.comp (Filter.Tendsto.atTop_mul_const hpos tendsto_id))
+      exact squeeze_zero (fun _ => (Real.exp_pos _).le) hle hlim
+    -- (d) `om β (Hβ β) x₁.2 x₁.1 → 1`, `om β (Hβ β) x₂.2 x₂.1 → 1`, `pw → 1/(1+e^{-v})` and `e^{-v}/(1+e^{-v})`
+    have hexp1 : Tendsto (fun β => Real.exp (-(lz β (Hβ β) x₁.2 - β * y1))) atTop (𝓝 1) := by
+      have hneg : Tendsto (fun β => -(lz β (Hβ β) x₁.2 - β * y1)) atTop (𝓝 0) := by
+        simpa only [neg_zero] using hlz1.neg
+      simpa only [Function.comp_def, Real.exp_zero] using (Real.continuous_exp.tendsto 0).comp hneg
+    have hom1 : Tendsto (fun β => om β (Hβ β) x₁.2 x₁.1) atTop (𝓝 1) := by
+      have heq : ∀ β, om β (Hβ β) x₁.2 x₁.1 = Real.exp (-(lz β (Hβ β) x₁.2 - β * y1)) := fun β => by
+        rw [om, hH1]; ring_nf
+      simp_rw [heq]; exact hexp1
+    have hom2 : Tendsto (fun β => om β (Hβ β) x₂.2 x₂.1) atTop (𝓝 1) := by
+      have heq : ∀ᶠ β : ℝ in atTop, om β (Hβ β) x₂.2 x₂.1 = Real.exp (v - (lz β (Hβ β) x₂.2 - β * y1)) := by
+        filter_upwards [Filter.eventually_gt_atTop (0 : ℝ)] with β hβ
+        rw [om, hH2, mul_add, mul_div_cancel₀ v hβ.ne']; ring_nf
+      refine Filter.Tendsto.congr' (heq.mono fun _ h => h.symm) ?_
+      have hsub : Tendsto (fun β => v - (lz β (Hβ β) x₂.2 - β * y1)) atTop (𝓝 0) := by
+        simpa only [sub_self] using hlz2.const_sub v
+      simpa only [Function.comp_def, Real.exp_zero] using (Real.continuous_exp.tendsto 0).comp hsub
+    have hdenom : Tendsto (fun β => ∑ R : IR, Real.exp (-(lz β (Hβ β) R - β * y1))) atTop (𝓝 (1 + Real.exp (-v))) := by
+      have hsplit : ∀ β, ∑ R : IR, Real.exp (-(lz β (Hβ β) R - β * y1)) =
+          Real.exp (-(lz β (Hβ β) x₁.2 - β * y1)) + Real.exp (-(lz β (Hβ β) x₂.2 - β * y1)) +
+          ∑ R ∈ (Finset.univ.erase x₁.2).erase x₂.2, Real.exp (-(lz β (Hβ β) R - β * y1)) := fun β => by
+        rw [← Finset.add_sum_erase _ _ (Finset.mem_univ x₁.2),
+          ← Finset.add_sum_erase _ _ (Finset.mem_erase.2 ⟨hRne.symm, Finset.mem_univ x₂.2⟩), add_assoc]
+      simp_rw [hsplit]
+      have h2 : Tendsto (fun β => Real.exp (-(lz β (Hβ β) x₂.2 - β * y1))) atTop (𝓝 (Real.exp (-v))) :=
+        (Real.continuous_exp.tendsto (-v)).comp hlz2.neg
+      have h3 : Tendsto (fun β => ∑ R ∈ (Finset.univ.erase x₁.2).erase x₂.2,
+          Real.exp (-(lz β (Hβ β) R - β * y1))) atTop (𝓝 0) := by
+        have h := tendsto_finsetSum ((Finset.univ.erase x₁.2).erase x₂.2)
+          (f := fun R β => Real.exp (-(lz β (Hβ β) R - β * y1))) (a := fun _ => (0 : ℝ)) fun R hR => by
+            have hR2 : R ≠ x₂.2 := (Finset.mem_erase.1 hR).1
+            have hR1 : R ≠ x₁.2 := (Finset.mem_erase.1 (Finset.mem_erase.1 hR).2).1
+            exact hRo0 R hR1 hR2
+        simpa only [Finset.sum_const_zero] using h
+      simpa only [add_zero] using (hexp1.add h2).add h3
+    have hpw_eq' : ∀ β R, pw β 1 (Hβ β) R =
+        Real.exp (-(lz β (Hβ β) R - β * y1)) / ∑ R' : IR, Real.exp (-(lz β (Hβ β) R' - β * y1)) := fun β R => by
+      rw [pw_eq]
+      have hmul : ∀ r, Real.exp (-(1 : ℝ) * lz β (Hβ β) r) =
+          Real.exp (-(β * y1)) * Real.exp (-(lz β (Hβ β) r - β * y1)) := fun r => by
+        rw [← Real.exp_add]; congr 1; ring
+      simp_rw [hmul, ← Finset.mul_sum]
+      exact mul_div_mul_left _ _ (Real.exp_pos _).ne'
+    have hpw1 : Tendsto (fun β => pw β 1 (Hβ β) x₁.2) atTop (𝓝 (1 / (1 + Real.exp (-v)))) := by
+      simp_rw [hpw_eq']
+      exact hexp1.div hdenom (by positivity)
+    have hpw2 : Tendsto (fun β => pw β 1 (Hβ β) x₂.2) atTop (𝓝 (Real.exp (-v) / (1 + Real.exp (-v)))) := by
+      simp_rw [hpw_eq']
+      have hnum : Tendsto (fun β => Real.exp (-(lz β (Hβ β) x₂.2 - β * y1))) atTop (𝓝 (Real.exp (-v))) :=
+        (Real.continuous_exp.tendsto (-v)).comp hlz2.neg
+      exact hnum.div hdenom (by positivity)
+    have hwt_lim := ((hpw1.mul hom1).mul (hpw2.mul hom2))
+    have hval : (1 / (1 + Real.exp (-v)) * 1) * (Real.exp (-v) / (1 + Real.exp (-v)) * 1) =
+        Real.exp (-v) / (1 + Real.exp (-v)) ^ 2 := by field_simp
+    rw [hval] at hwt_lim
+    simpa only [wt] using hwt_lim
+  · rw [Set.indicator_of_notMem hy]
+    simp only [tieSet, Set.mem_ofPred_eq, not_and_or, not_forall, not_exists] at hy
+    have hwt_nn : ∀ β, 0 ≤ wt β 1 (Hβ β) x₁ * wt β 1 (Hβ β) x₂ := fun β =>
+      mul_nonneg (mul_nonneg (pw_pos _ _ _ _).le (om_pos _ _ _ _).le)
+        (mul_nonneg (pw_pos _ _ _ _).le (om_pos _ _ _ _).le)
+    have hwt_le_om1 : ∀ β, wt β 1 (Hβ β) x₁ * wt β 1 (Hβ β) x₂ ≤ om β (Hβ β) x₁.2 x₁.1 := fun β => by
+      have hpw : ∀ R, pw β 1 (Hβ β) R ≤ 1 := fun R => by
+        rw [pw, Real.exp_le_one_iff]
+        have hlo : -lz β (Hβ β) R ≤ lo β 1 (Hβ β) := by
+          rw [lo, ← Real.log_exp (-lz β (Hβ β) R)]
+          refine Real.log_le_log (Real.exp_pos _) ?_
+          simpa using Finset.single_le_sum (f := fun R' => Real.exp (-(1 : ℝ) * lz β (Hβ β) R'))
+            (fun _ _ => (Real.exp_pos _).le) (Finset.mem_univ R)
+        linarith
+      have hom : ∀ R L, om β (Hβ β) R L ≤ 1 := fun R L => by
+        rw [om, Real.exp_le_one_iff]
+        have hlz : β * Hβ β (L, R) ≤ lz β (Hβ β) R := by
+          rw [lz, ← Real.log_exp (β * Hβ β (L, R))]
+          exact Real.log_le_log (Real.exp_pos _) (Finset.single_le_sum (fun _ _ => (Real.exp_pos _).le) (Finset.mem_univ L))
+        linarith
+      have hwt2 : wt β 1 (Hβ β) x₂ ≤ 1 := mul_le_one₀ (hpw x₂.2) (om_pos _ _ _ _).le (hom x₂.2 x₂.1)
+      have h1 : wt β 1 (Hβ β) x₁ ≤ om β (Hβ β) x₁.2 x₁.1 := mul_le_of_le_one_left (om_pos _ _ _ _).le (hpw x₁.2)
+      exact (mul_le_of_le_one_right (mul_nonneg (pw_pos _ _ _ _).le (om_pos _ _ _ _).le) hwt2).trans h1
+    have hwt_le_om2 : ∀ β, wt β 1 (Hβ β) x₁ * wt β 1 (Hβ β) x₂ ≤ om β (Hβ β) x₂.2 x₂.1 := fun β => by
+      have hpw : ∀ R, pw β 1 (Hβ β) R ≤ 1 := fun R => by
+        rw [pw, Real.exp_le_one_iff]
+        have hlo : -lz β (Hβ β) R ≤ lo β 1 (Hβ β) := by
+          rw [lo, ← Real.log_exp (-lz β (Hβ β) R)]
+          refine Real.log_le_log (Real.exp_pos _) ?_
+          simpa using Finset.single_le_sum (f := fun R' => Real.exp (-(1 : ℝ) * lz β (Hβ β) R'))
+            (fun _ _ => (Real.exp_pos _).le) (Finset.mem_univ R)
+        linarith
+      have hom : ∀ R L, om β (Hβ β) R L ≤ 1 := fun R L => by
+        rw [om, Real.exp_le_one_iff]
+        have hlz : β * Hβ β (L, R) ≤ lz β (Hβ β) R := by
+          rw [lz, ← Real.log_exp (β * Hβ β (L, R))]
+          exact Real.log_le_log (Real.exp_pos _) (Finset.single_le_sum (fun _ _ => (Real.exp_pos _).le) (Finset.mem_univ L))
+        linarith
+      have hwt1 : wt β 1 (Hβ β) x₁ ≤ 1 := mul_le_one₀ (hpw x₁.2) (om_pos _ _ _ _).le (hom x₁.2 x₁.1)
+      have h2 : wt β 1 (Hβ β) x₂ ≤ om β (Hβ β) x₂.2 x₂.1 := mul_le_of_le_one_left (om_pos _ _ _ _).le (hpw x₂.2)
+      exact (mul_le_of_le_one_left (mul_nonneg (pw_pos _ _ _ _).le (om_pos _ _ _ _).le) hwt1).trans h2
+    have hwt_le_pw1 : ∀ β, wt β 1 (Hβ β) x₁ * wt β 1 (Hβ β) x₂ ≤ pw β 1 (Hβ β) x₁.2 := fun β => by
+      have hpw : ∀ R, pw β 1 (Hβ β) R ≤ 1 := fun R => by
+        rw [pw, Real.exp_le_one_iff]
+        have hlo : -lz β (Hβ β) R ≤ lo β 1 (Hβ β) := by
+          rw [lo, ← Real.log_exp (-lz β (Hβ β) R)]
+          refine Real.log_le_log (Real.exp_pos _) ?_
+          simpa using Finset.single_le_sum (f := fun R' => Real.exp (-(1 : ℝ) * lz β (Hβ β) R'))
+            (fun _ _ => (Real.exp_pos _).le) (Finset.mem_univ R)
+        linarith
+      have hom : ∀ R L, om β (Hβ β) R L ≤ 1 := fun R L => by
+        rw [om, Real.exp_le_one_iff]
+        have hlz : β * Hβ β (L, R) ≤ lz β (Hβ β) R := by
+          rw [lz, ← Real.log_exp (β * Hβ β (L, R))]
+          exact Real.log_le_log (Real.exp_pos _) (Finset.single_le_sum (fun _ _ => (Real.exp_pos _).le) (Finset.mem_univ L))
+        linarith
+      have hwt2 : wt β 1 (Hβ β) x₂ ≤ 1 := mul_le_one₀ (hpw x₂.2) (om_pos _ _ _ _).le (hom x₂.2 x₂.1)
+      exact (mul_le_of_le_one_right (mul_nonneg (pw_pos _ _ _ _).le (om_pos _ _ _ _).le) hwt2).trans
+        (mul_le_of_le_one_right (pw_pos _ _ _ _).le (hom x₁.2 x₁.1))
+    rcases hy with h1 | h2 | h3
+    · rcases h1 with ⟨L, hLne, hne2, hge⟩
+      push Not at hge
+      have hgt : y1 < y ⟨(L, x₁.2), hne2⟩ :=
+        lt_of_le_of_ne hge (hnotie ⟨x₁, hx⟩ ⟨(L, x₁.2), hne2⟩ fun h => hLne (congrArg (Prod.fst ∘ Subtype.val) h).symm)
+      have hle : ∀ β, wt β 1 (Hβ β) x₁ * wt β 1 (Hβ β) x₂ ≤ Real.exp (β * (y1 - y ⟨(L, x₁.2), hne2⟩)) := fun β => by
+        refine (hwt_le_om1 β).trans ?_
+        rw [om, hH1]
+        apply Real.exp_le_exp.2
+        have hlz_ge : β * y ⟨(L, x₁.2), hne2⟩ ≤ lz β (Hβ β) x₁.2 := by
+          have : Hβ β (L, x₁.2) = y ⟨(L, x₁.2), hne2⟩ := by simp [Hβ, ins, hne2]
+          rw [← this, lz, ← Real.log_exp (β * Hβ β (L, x₁.2))]
+          exact Real.log_le_log (Real.exp_pos _) (Finset.single_le_sum (fun _ _ => (Real.exp_pos _).le) (Finset.mem_univ L))
+        linarith
+      exact squeeze_zero hwt_nn hle
+        (Real.tendsto_exp_atBot.comp (Filter.Tendsto.atTop_mul_const_of_neg (sub_neg.2 hgt) tendsto_id))
+    · rcases h2 with ⟨L, hLne, hge⟩
+      push Not at hge
+      have hne2 : (L, x₂.2) ≠ x₂ := fun h => hLne (congrArg Prod.fst h)
+      have hgt : y1 < y ⟨(L, x₂.2), hne2⟩ :=
+        lt_of_le_of_ne hge (hnotie ⟨x₁, hx⟩ ⟨(L, x₂.2), hne2⟩ fun h => hRne (congrArg (Prod.snd ∘ Subtype.val) h))
+      have hle : ∀ᶠ β : ℝ in atTop,
+          wt β 1 (Hβ β) x₁ * wt β 1 (Hβ β) x₂ ≤ Real.exp (v + β * (y1 - y ⟨(L, x₂.2), hne2⟩)) := by
+        filter_upwards [Filter.eventually_gt_atTop (0 : ℝ)] with β hβ
+        refine (hwt_le_om2 β).trans ?_
+        rw [om, hH2, mul_add, mul_div_cancel₀ v hβ.ne']
+        apply Real.exp_le_exp.2
+        have hlz_ge : β * y ⟨(L, x₂.2), hne2⟩ ≤ lz β (Hβ β) x₂.2 := by
+          have : Hβ β (L, x₂.2) = y ⟨(L, x₂.2), hne2⟩ := by simp [Hβ, ins, hne2]
+          rw [← this, lz, ← Real.log_exp (β * Hβ β (L, x₂.2))]
+          exact Real.log_le_log (Real.exp_pos _) (Finset.single_le_sum (fun _ _ => (Real.exp_pos _).le) (Finset.mem_univ L))
+        linarith
+      have hlim : Tendsto (fun β : ℝ => Real.exp (v + β * (y1 - y ⟨(L, x₂.2), hne2⟩))) atTop (𝓝 0) :=
+        Real.tendsto_exp_atBot.comp (Filter.tendsto_atBot_add_const_left _ v
+          (Filter.Tendsto.atTop_mul_const_of_neg (sub_neg.2 hgt) tendsto_id))
+      exact squeeze_zero' (Filter.Eventually.of_forall hwt_nn) hle hlim
+    · rcases h3 with ⟨R, hR1, hR2, hle_all⟩
+      push Not at hle_all
+      have hlt_all : ∀ L : IL, y ⟨(L, R), fun h => hR2 (congrArg Prod.snd h)⟩ < y1 := fun L =>
+        lt_of_le_of_ne (hle_all L) (hnotie ⟨(L, R), fun h => hR2 (congrArg Prod.snd h)⟩ ⟨x₁, hx⟩
+          fun h => hR1 (congrArg (Prod.snd ∘ Subtype.val) h))
+      set M := Finset.univ.sup' Finset.univ_nonempty fun L : IL => y ⟨(L, R), fun h => hR2 (congrArg Prod.snd h)⟩
+      have hMlt : M < y1 := (Finset.sup'_lt_iff Finset.univ_nonempty).2 fun L _ => hlt_all L
+      have hle : ∀ᶠ β : ℝ in atTop,
+          wt β 1 (Hβ β) x₁ * wt β 1 (Hβ β) x₂ ≤ Real.exp (Real.log (Fintype.card IL) + β * (M - y1)) := by
+        filter_upwards [Filter.eventually_gt_atTop (0 : ℝ)] with β hβ
+        refine (hwt_le_pw1 β).trans ?_
+        rw [pw]
+        apply Real.exp_le_exp.2
+        have hlz1_ge : β * y1 ≤ lz β (Hβ β) x₁.2 := by
+          rw [← hH1 β, lz, ← Real.log_exp (β * Hβ β x₁)]
+          exact Real.log_le_log (Real.exp_pos _) (Finset.single_le_sum (fun _ _ => (Real.exp_pos _).le) (Finset.mem_univ x₁.1))
+        have hlzR_le : lz β (Hβ β) R ≤ β * M + Real.log (Fintype.card IL) := by
+          rw [lz]
+          have hsum_le : ∑ L : IL, Real.exp (β * Hβ β (L, R)) ≤ (Fintype.card IL : ℝ) * Real.exp (β * M) := by
+            calc ∑ L : IL, Real.exp (β * Hβ β (L, R))
+                ≤ ∑ _L : IL, Real.exp (β * M) := Finset.sum_le_sum fun L _ => by
+                  have hne2 : (L, R) ≠ x₂ := fun h => hR2 (congrArg Prod.snd h)
+                  have hH : Hβ β (L, R) = y ⟨(L, R), hne2⟩ := by simp [Hβ, ins, hne2]
+                  rw [hH]
+                  exact Real.exp_le_exp.2 (mul_le_mul_of_nonneg_left
+                    (Finset.le_sup' (f := fun L : IL => y ⟨(L, R), fun h => hR2 (congrArg Prod.snd h)⟩) (Finset.mem_univ L))
+                    hβ.le)
+              _ = (Fintype.card IL : ℝ) * Real.exp (β * M) := by simp
+          calc Real.log (∑ L : IL, Real.exp (β * Hβ β (L, R)))
+              ≤ Real.log ((Fintype.card IL : ℝ) * Real.exp (β * M)) := Real.log_le_log (zsum_pos _ _ _) hsum_le
+            _ = Real.log (Fintype.card IL) + β * M := by
+                rw [Real.log_mul (Nat.cast_pos.2 Fintype.card_pos).ne' (Real.exp_pos _).ne', Real.log_exp]
+            _ = β * M + Real.log (Fintype.card IL) := add_comm _ _
+        have hlo_ge : -lz β (Hβ β) R ≤ lo β 1 (Hβ β) := by
+          rw [lo, ← Real.log_exp (-lz β (Hβ β) R)]
+          refine Real.log_le_log (Real.exp_pos _) ?_
+          simpa using Finset.single_le_sum (f := fun R' => Real.exp (-(1 : ℝ) * lz β (Hβ β) R'))
+            (fun _ _ => (Real.exp_pos _).le) (Finset.mem_univ R)
+        linarith
+      have hlim : Tendsto (fun β : ℝ => Real.exp (Real.log (Fintype.card IL) + β * (M - y1))) atTop (𝓝 0) :=
+        Real.tendsto_exp_atBot.comp (Filter.tendsto_atBot_add_const_left _ _
+          (Filter.Tendsto.atTop_mul_const_of_neg (sub_neg.2 hMlt) tendsto_id))
+      exact squeeze_zero' (Filter.Eventually.of_forall hwt_nn) hle hlim
+
+/-- Explicit open set characterizing `xstar1 H = x₁ ∧ xstar2 H = x₂ ∧ spacing H < h` off the tie hyperplanes. -/
+private def openTie (x₁ x₂ : IL × IR) (h : ℝ) : Set (IL × IR → ℝ) :=
+  {H | (∀ L, L ≠ x₁.1 → H (L, x₁.2) < H x₁) ∧
+       (∀ L, L ≠ x₂.1 → H (L, x₂.2) < H x₂) ∧
+       H x₁ < H x₂ ∧ H x₂ < H x₁ + h ∧
+       (∀ R, R ≠ x₁.2 → R ≠ x₂.2 → ∃ L, H x₂ < H (L, R))}
+
+private lemma isOpen_openTie (x₁ x₂ : IL × IR) (h : ℝ) : IsOpen (openTie x₁ x₂ h) := by
+  have h1 : IsOpen {H : IL × IR → ℝ | ∀ L, L ≠ x₁.1 → H (L, x₁.2) < H x₁} := by
+    have heq : {H : IL × IR → ℝ | ∀ L, L ≠ x₁.1 → H (L, x₁.2) < H x₁} =
+        ⋂ L : IL, ⋂ (_ : L ≠ x₁.1), {H : IL × IR → ℝ | H (L, x₁.2) < H x₁} := by ext; simp
+    rw [heq]
+    exact isOpen_iInter_of_finite fun L => isOpen_iInter_of_finite fun _ =>
+      isOpen_lt (continuous_apply _) (continuous_apply _)
+  have h2 : IsOpen {H : IL × IR → ℝ | ∀ L, L ≠ x₂.1 → H (L, x₂.2) < H x₂} := by
+    have heq : {H : IL × IR → ℝ | ∀ L, L ≠ x₂.1 → H (L, x₂.2) < H x₂} =
+        ⋂ L : IL, ⋂ (_ : L ≠ x₂.1), {H : IL × IR → ℝ | H (L, x₂.2) < H x₂} := by ext; simp
+    rw [heq]
+    exact isOpen_iInter_of_finite fun L => isOpen_iInter_of_finite fun _ =>
+      isOpen_lt (continuous_apply _) (continuous_apply _)
+  have h3 : IsOpen {H : IL × IR → ℝ | H x₁ < H x₂} := isOpen_lt (continuous_apply _) (continuous_apply _)
+  have h4 : IsOpen {H : IL × IR → ℝ | H x₂ < H x₁ + h} :=
+    isOpen_lt (continuous_apply _) ((continuous_apply _).add continuous_const)
+  have h5 : IsOpen {H : IL × IR → ℝ | ∀ R, R ≠ x₁.2 → R ≠ x₂.2 → ∃ L, H x₂ < H (L, R)} := by
+    have heq : {H : IL × IR → ℝ | ∀ R, R ≠ x₁.2 → R ≠ x₂.2 → ∃ L, H x₂ < H (L, R)} =
+        ⋂ R : IR, ⋂ (_ : R ≠ x₁.2), ⋂ (_ : R ≠ x₂.2), ⋃ L : IL, {H : IL × IR → ℝ | H x₂ < H (L, R)} := by
+      ext; simp
+    rw [heq]
+    exact isOpen_iInter_of_finite fun _ => isOpen_iInter_of_finite fun _ => isOpen_iInter_of_finite fun _ =>
+      isOpen_iUnion fun _ => isOpen_lt (continuous_apply _) (continuous_apply _)
+  exact h1.inter (h2.inter (h3.inter (h4.inter h5)))
+
+private lemma openTie_iff_of_notie [Nontrivial IR] {H : IL × IR → ℝ}
+    (hnotie : ∀ a b : IL × IR, a ≠ b → H a ≠ H b) {x₁ x₂ : IL × IR} (hRne : x₁.2 ≠ x₂.2) {h : ℝ} :
+    H ∈ openTie x₁ x₂ h ↔ xstar1 H = x₁ ∧ xstar2 H = x₂ ∧ spacing H < h := by
+  have hLuniq : ∀ R L, (∀ L', L' ≠ L → H (L', R) < H (L, R)) → Lstar H R = L := fun R L hmax => by
+    by_contra hne
+    have h1 := hmax (Lstar H R) hne
+    have h2 : H (L, R) ≤ H (Lstar H R, R) := by
+      rw [← phiIn_eq H R]; exact Finset.le_sup' (f := fun L' => H (L', R)) (Finset.mem_univ L)
+    linarith
+  have hphi_eq : ∀ R L, (∀ L', L' ≠ L → H (L', R) < H (L, R)) → phiIn H R = H (L, R) := fun R L hmax => by
+    rw [phiIn_eq, hLuniq R L hmax]
+  constructor
+  · rintro ⟨hL1, hL2, h12, hlt, hRo⟩
+    have hL1' : Lstar H x₁.2 = x₁.1 := hLuniq x₁.2 x₁.1 hL1
+    have hL2' : Lstar H x₂.2 = x₂.1 := hLuniq x₂.2 x₂.1 hL2
+    have hphi1 : phiIn H x₁.2 = H x₁ := hphi_eq x₁.2 x₁.1 hL1
+    have hphi2 : phiIn H x₂.2 = H x₂ := hphi_eq x₂.2 x₂.1 hL2
+    have hphiR : ∀ R, R ≠ x₁.2 → R ≠ x₂.2 → H x₂ < phiIn H R := fun R hR1 hR2 => by
+      obtain ⟨L, hL⟩ := hRo R hR1 hR2
+      exact hL.trans_le (Finset.le_sup' (f := fun L' => H (L', R)) (Finset.mem_univ L))
+    have hR1' : R1star H = x₁.2 := by
+      by_contra hne
+      have hmin := (Classical.choose_spec (exists_min_image univ (phiIn H) univ_nonempty)).2 x₁.2 (mem_univ _)
+      change phiIn H (R1star H) ≤ phiIn H x₁.2 at hmin
+      rw [hphi1] at hmin
+      by_cases h2 : R1star H = x₂.2
+      · rw [h2, hphi2] at hmin; linarith
+      · linarith [hphiR (R1star H) hne h2]
+    have hR2' : R2star H = x₂.2 := by
+      by_contra hne
+      have hspec := Classical.choose_spec (exists_min_image (univ.erase (R1star H)) (phiIn H)
+        (by obtain ⟨y, hy⟩ := exists_ne (R1star H); exact ⟨y, mem_erase.2 ⟨hy, mem_univ _⟩⟩))
+      have hmin : phiIn H (R2star H) ≤ phiIn H x₂.2 := hspec.2 x₂.2 (mem_erase.2 ⟨hR1'.symm ▸ hRne.symm, mem_univ _⟩)
+      rw [hphi2] at hmin
+      have hne1 : R2star H ≠ x₁.2 := hR1' ▸ R2star_ne H
+      linarith [hphiR (R2star H) hne1 hne]
+    refine ⟨by simp [xstar1, hR1', hL1'], by simp [xstar2, hR2', hL2'], ?_⟩
+    rw [spacing, hR1', hR2', hphi1, hphi2]; linarith
+  · rintro ⟨hx1, hx2, hsp⟩
+    have hR1 : R1star H = x₁.2 := congrArg Prod.snd hx1
+    have hL1 : Lstar H x₁.2 = x₁.1 := by rw [← hR1]; exact congrArg Prod.fst hx1
+    have hR2 : R2star H = x₂.2 := congrArg Prod.snd hx2
+    have hL2 : Lstar H x₂.2 = x₂.1 := by rw [← hR2]; exact congrArg Prod.fst hx2
+    have hphi1 : phiIn H x₁.2 = H x₁ := by rw [phiIn_eq, hL1]
+    have hphi2 : phiIn H x₂.2 = H x₂ := by rw [phiIn_eq, hL2]
+    refine ⟨fun L hL => ?_, fun L hL => ?_, ?_, ?_, fun R hR1' hR2' => ?_⟩
+    · have hle : H (L, x₁.2) ≤ H x₁ := by rw [← hphi1]; exact Finset.le_sup' (f := fun L' => H (L', x₁.2)) (Finset.mem_univ L)
+      exact lt_of_le_of_ne hle (hnotie _ _ fun h => hL (congrArg Prod.fst h))
+    · have hle : H (L, x₂.2) ≤ H x₂ := by rw [← hphi2]; exact Finset.le_sup' (f := fun L' => H (L', x₂.2)) (Finset.mem_univ L)
+      exact lt_of_le_of_ne hle (hnotie _ _ fun h => hL (congrArg Prod.fst h))
+    · have hle : H x₁ ≤ H x₂ := by
+        have := spacing_nonneg H; rw [spacing, hR1, hR2, hphi1, hphi2] at this; linarith
+      exact lt_of_le_of_ne hle (hnotie _ _ fun h => hRne (congrArg Prod.snd h))
+    · rw [spacing, hR1, hR2, hphi1, hphi2] at hsp; linarith
+    · refine ⟨Lstar H R, ?_⟩
+      have hspec := Classical.choose_spec (exists_min_image (univ.erase (R1star H)) (phiIn H)
+        (by obtain ⟨y, hy⟩ := exists_ne (R1star H); exact ⟨y, mem_erase.2 ⟨hy, mem_univ _⟩⟩))
+      have hmin : phiIn H (R2star H) ≤ phiIn H R := hspec.2 R (mem_erase.2 ⟨hR1.symm ▸ hR1', mem_univ _⟩)
+      rw [hR2, hphi2, phiIn_eq] at hmin
+      exact lt_of_le_of_ne hmin (hnotie _ _ fun h => hR2' (congrArg Prod.snd h).symm)
+
+private lemma tendsto_tie_ind {x₁ x₂ : IL × IR} (hRne : x₁.2 ≠ x₂.2)
+    {y : {x : IL × IR // x ≠ x₂} → ℝ}
+    (hnotie : ∀ a b : {x : IL × IR // x ≠ x₂}, a ≠ b → y a ≠ y b) {s : ℝ} (hs0 : 0 < s) (hs1 : s < 1) :
+    let hx : x₁ ≠ x₂ := fun he => hRne (congrArg Prod.snd he)
+    Tendsto (fun h : ℝ => (openTie x₁ x₂ h).indicator (fun _ => (1 : ℝ)) (ins x₂ y (y ⟨x₁, hx⟩ + h * s)))
+      (𝓝[>] 0) (𝓝 ((tieSet x₁ x₂ hx).indicator (fun _ => (1 : ℝ)) y)) := by
+  intro hx
+  set y1 := y ⟨x₁, hx⟩
+  by_cases hy : y ∈ tieSet x₁ x₂ hx
+  · rw [Set.indicator_of_mem hy]
+    obtain ⟨hL1, hL2, hRo⟩ := hy
+    have hev : ∀ᶠ h : ℝ in 𝓝[>] 0, ins x₂ y (y1 + h * s) ∈ openTie x₁ x₂ h := by
+      -- Need `h > 0` small enough that `∀ R ∉ {x₁.2, x₂.2}, ∃ L, y1 + h * s < y (L, R)`
+      have hR_ev : ∀ R : IR, ∀ (hR1 : R ≠ x₁.2) (hR2 : R ≠ x₂.2),
+          ∀ᶠ h : ℝ in 𝓝[>] 0, ∃ L : IL, y1 + h * s < y ⟨(L, R), fun h => hR2 (congrArg Prod.snd h)⟩ := by
+        intro R hR1 hR2
+        obtain ⟨L, hL⟩ := hRo R hR1 hR2
+        have hgap : 0 < y ⟨(L, R), fun h => hR2 (congrArg Prod.snd h)⟩ - y1 := sub_pos.2 hL
+        filter_upwards [Ioo_mem_nhdsGT hgap] with h hh
+        refine ⟨L, ?_⟩; nlinarith [hh.1, hh.2]
+      have hall : ∀ᶠ h : ℝ in 𝓝[>] 0, ∀ R : IR, ∀ (hR1 : R ≠ x₁.2) (hR2 : R ≠ x₂.2),
+          ∃ L : IL, y1 + h * s < y ⟨(L, R), fun h => hR2 (congrArg Prod.snd h)⟩ :=
+        Filter.eventually_all.2 fun R => by
+          by_cases hR1 : R = x₁.2
+          · exact Filter.Eventually.of_forall fun _ h => absurd hR1 h
+          · by_cases hR2 : R = x₂.2
+            · exact Filter.Eventually.of_forall fun _ _ h => absurd hR2 h
+            · filter_upwards [hR_ev R hR1 hR2] with h hh _ _ using hh
+      filter_upwards [self_mem_nhdsWithin, hall] with h hh hR
+      have hh0 : 0 < h := hh
+      have hy1 : y ⟨x₁, hx⟩ = y1 := rfl
+      refine ⟨fun L hL => ?_, fun L hL => ?_, ?_, ?_, fun R hR1 hR2 => ?_⟩
+      · have hne2 : (L, x₁.2) ≠ x₂ := fun h => hRne (by rw [← h])
+        simp only [ins, dif_neg hne2, dif_neg hx]; exact hL1 L hL hne2
+      · have hne2 : (L, x₂.2) ≠ x₂ := fun h => hL (congrArg Prod.fst h)
+        simp only [ins, dif_neg hne2, dite_true]
+        have := hL2 L hL; rw [hy1] at this; nlinarith
+      · simp only [ins, dif_neg hx, dite_true, hy1]; nlinarith
+      · simp only [ins, dif_neg hx, dite_true, hy1]; nlinarith
+      · obtain ⟨L, hL⟩ := hR R hR1 hR2
+        have hne2 : (L, R) ≠ x₂ := fun h => hR2 (congrArg Prod.snd h)
+        refine ⟨L, ?_⟩
+        simp only [ins, dite_true, dif_neg hne2]; exact hL
+    exact tendsto_const_nhds.congr' (hev.mono fun h hh => (Set.indicator_of_mem hh _).symm)
+  · rw [Set.indicator_of_notMem hy]
+    simp only [tieSet, Set.mem_ofPred_eq, not_and_or, not_forall, not_exists] at hy
+    have hev : ∀ᶠ h : ℝ in 𝓝[>] 0, ins x₂ y (y1 + h * s) ∉ openTie x₁ x₂ h := by
+      rcases hy with h1 | h2 | h3
+      · rcases h1 with ⟨L, hLne, hne2, hge⟩; push Not at hge
+        filter_upwards [self_mem_nhdsWithin] with h _ hmem
+        have := hmem.1 L hLne; simp only [ins, dif_neg hne2, dif_neg hx] at this; linarith
+      · rcases h2 with ⟨L, hLne, hge⟩; push Not at hge
+        have hne2 : (L, x₂.2) ≠ x₂ := fun h => hLne (congrArg Prod.fst h)
+        have hgt : y1 < y ⟨(L, x₂.2), hne2⟩ :=
+          lt_of_le_of_ne hge (hnotie ⟨x₁, hx⟩ ⟨(L, x₂.2), hne2⟩ fun h => hRne (congrArg (Prod.snd ∘ Subtype.val) h))
+        filter_upwards [Ioo_mem_nhdsGT (sub_pos.2 hgt)] with h hh hmem
+        have hh1 : 0 < h := hh.1
+        have hh2 : h < y ⟨(L, x₂.2), hne2⟩ - y1 := hh.2
+        have := hmem.2.1 L hLne; simp only [ins, dif_neg hne2, dite_true] at this; nlinarith [hs0, hs1]
+      · rcases h3 with ⟨R, hR1, hR2, hle_all⟩; push Not at hle_all
+        filter_upwards [self_mem_nhdsWithin] with h hh hmem
+        have hh0 : 0 < h := hh
+        have hy1 : y ⟨x₁, hx⟩ = y1 := rfl
+        obtain ⟨L, hL⟩ := hmem.2.2.2.2 R hR1 hR2
+        have hne2 : (L, R) ≠ x₂ := fun h => hR2 (congrArg Prod.snd h)
+        simp only [ins, dite_true, dif_neg hne2] at hL
+        have := hle_all L; rw [hy1] at this; nlinarith [hs0, hs1]
+    exact tendsto_const_nhds.congr' (hev.mono fun h hh => (Set.indicator_of_notMem hh _).symm)
+
+/-- For a fixed `t` with `Σ_t ≻ 0`, `tieRatio f P A B t h → crossingJ P A B f t` as `h ↓ 0`. -/
+private lemma tendsto_tieRatio [Nontrivial IR] (P : IL × IR → IL × IR → ℝ)
+    (A B : Matrix (IL × IR) (Fin (N + 1)) ℝ) (f : IL × IR → ℝ) {t : ℝ}
+    (ht0 : 0 ≤ t) (ht1 : t ≤ 1)
+    (hpd : ((√t • A + √(1 - t) • B) * (√t • A + √(1 - t) • B)ᵀ).PosDef) :
+    Tendsto (tieRatio f P A B t) (𝓝[>] 0) (𝓝 (crossingJ P A B f t)) := by
+  set M := √t • A + √(1 - t) • B
+  set Sig := M * Mᵀ
+  obtain ⟨C0, hC0, c0, hc0, henv⟩ := gaussDens_envelope A B f ht0 ht1 le_rfl (fun s hs => by
+    have : s = t := le_antisymm hs.2 hs.1; rwa [this])
+  have hHt : ∀ g, Ht A B f t g = M *ᵥ g + f := fun g => by simp [Ht, M, add_mulVec, smul_mulVec]
+  -- Pointwise decomposition of `tieRatio` integrand off the tie hyperplanes
+  have hpart : ∀ h > 0, tieRatio f P A B t h =
+      ∑ x₁ : IL × IR, ∑ x₂ : IL × IR,
+        if hxR : x₁.2 ≠ x₂.2 then
+          P x₁ x₂ * (h⁻¹ * ∫ H : IL × IR → ℝ,
+            gaussDens Sig f H * (openTie x₁ x₂ h).indicator (fun _ => (1 : ℝ)) H ∂volume)
+        else 0 := fun h hh => by
+    unfold tieRatio
+    simp_rw [hHt]
+    -- The tie integrand is a.e. equal to the finite sum of `openTie` indicators
+    have hae : (fun H : IL × IR → ℝ => P (xstar1 H) (xstar2 H) * (Set.Iio h).indicator (fun _ => (1 : ℝ)) (spacing H)) =ᵐ[volume.withDensity (fun H => ENNReal.ofReal (gaussDens Sig f H))]
+        fun H => ∑ x₁ : IL × IR, ∑ x₂ : IL × IR,
+          if x₁.2 ≠ x₂.2 then P x₁ x₂ * (openTie x₁ x₂ h).indicator (fun _ => (1 : ℝ)) H else 0 := by
+      have hnull : (volume.withDensity (fun H => ENNReal.ofReal (gaussDens Sig f H)))
+          {H : IL × IR → ℝ | ∃ a b : IL × IR, a ≠ b ∧ H a = H b} = 0 :=
+        withDensity_absolutelyContinuous _ _ volume_tieHyperplanes_zero
+      filter_upwards [compl_mem_ae_iff.2 hnull] with H hH
+      have hnotie : ∀ a b : IL × IR, a ≠ b → H a ≠ H b := fun a b hab heq => hH ⟨a, b, hab, heq⟩
+      have hRne12 : (xstar1 H).2 ≠ (xstar2 H).2 := (R2star_ne H).symm
+      rw [Finset.sum_eq_single (xstar1 H) (fun x₁ _ hx₁ => Finset.sum_eq_zero fun x₂ _ => by
+            split_ifs with hR
+            · rw [Set.indicator_of_notMem (fun hm => hx₁ ((openTie_iff_of_notie hnotie hR).1 hm).1.symm), mul_zero]
+            · rfl) (by simp)]
+      rw [Finset.sum_eq_single (xstar2 H) (fun x₂ _ hx₂ => by
+            split_ifs with hR
+            · rw [Set.indicator_of_notMem (fun hm => hx₂ ((openTie_iff_of_notie hnotie hR).1 hm).2.1.symm), mul_zero]
+            · rfl) (by simp)]
+      rw [if_pos hRne12]
+      by_cases hsp : spacing H < h
+      · rw [Set.indicator_of_mem hsp, Set.indicator_of_mem ((openTie_iff_of_notie hnotie hRne12).2 ⟨rfl, rfl, hsp⟩)]
+      · rw [Set.indicator_of_notMem hsp, Set.indicator_of_notMem (fun hm => hsp ((openTie_iff_of_notie hnotie hRne12).1 hm).2.2)]
+    have hmeas_sum : AEStronglyMeasurable
+        (fun H : IL × IR → ℝ => ∑ x₁ : IL × IR, ∑ x₂ : IL × IR,
+          if x₁.2 ≠ x₂.2 then P x₁ x₂ * (openTie x₁ x₂ h).indicator (fun _ => (1 : ℝ)) H else 0)
+        (volume.withDensity (fun H => ENNReal.ofReal (gaussDens Sig f H))) :=
+      (Finset.measurable_sum _ fun x₁ _ => Finset.measurable_sum _ fun x₂ _ => by
+        by_cases hR : x₁.2 ≠ x₂.2
+        · simp only [if_pos hR]
+          exact measurable_const.mul (measurable_const.indicator (isOpen_openTie x₁ x₂ h).measurableSet)
+        · simp only [if_neg hR]; exact measurable_const).aestronglyMeasurable
+    have hmeas_lhs := hmeas_sum.congr hae.symm
+    rw [integral_affine_gaussPi M f hpd hmeas_lhs]
+    have hae_vol : (fun H : IL × IR → ℝ => gaussDens Sig f H *
+        (P (xstar1 H) (xstar2 H) * (Set.Iio h).indicator (fun _ => (1 : ℝ)) (spacing H))) =ᵐ[volume]
+        fun H => ∑ x₁ : IL × IR, ∑ x₂ : IL × IR,
+          if x₁.2 ≠ x₂.2 then P x₁ x₂ * (gaussDens Sig f H * (openTie x₁ x₂ h).indicator (fun _ => (1 : ℝ)) H) else 0 := by
+      filter_upwards [compl_mem_ae_iff.2 volume_tieHyperplanes_zero] with H hH
+      have hnotie : ∀ a b : IL × IR, a ≠ b → H a ≠ H b := fun a b hab heq => hH ⟨a, b, hab, heq⟩
+      have hRne12 : (xstar1 H).2 ≠ (xstar2 H).2 := (R2star_ne H).symm
+      rw [Finset.sum_eq_single (xstar1 H) (fun x₁ _ hx₁ => Finset.sum_eq_zero fun x₂ _ => by
+            split_ifs with hR
+            · rw [Set.indicator_of_notMem (fun hm => hx₁ ((openTie_iff_of_notie hnotie hR).1 hm).1.symm), mul_zero, mul_zero]
+            · rfl) (by simp)]
+      rw [Finset.sum_eq_single (xstar2 H) (fun x₂ _ hx₂ => by
+            split_ifs with hR
+            · rw [Set.indicator_of_notMem (fun hm => hx₂ ((openTie_iff_of_notie hnotie hR).1 hm).2.1.symm), mul_zero, mul_zero]
+            · rfl) (by simp)]
+      rw [if_pos hRne12]
+      by_cases hsp : spacing H < h
+      · rw [Set.indicator_of_mem hsp, Set.indicator_of_mem ((openTie_iff_of_notie hnotie hRne12).2 ⟨rfl, rfl, hsp⟩)]; ring
+      · rw [Set.indicator_of_notMem hsp, Set.indicator_of_notMem (fun hm => hsp ((openTie_iff_of_notie hnotie hRne12).1 hm).2.2)]; ring
+    rw [integral_congr_ae hae_vol]
+    have hint_term : ∀ x₁ x₂ : IL × IR, Integrable (fun H : IL × IR → ℝ =>
+        gaussDens Sig f H * (openTie x₁ x₂ h).indicator (fun _ => (1 : ℝ)) H) volume := fun x₁ x₂ => by
+      refine ((integrable_exp_neg_sq_pi hc0 f).const_mul C0).mono'
+        (((continuous_gaussDens Sig f).measurable.mul
+          (measurable_const.indicator (isOpen_openTie x₁ x₂ h).measurableSet)).aestronglyMeasurable)
+        (ae_of_all _ fun H => ?_)
+      rw [Real.norm_eq_abs, abs_mul, abs_of_nonneg (gaussDens_nonneg hpd f H)]
+      have hind : |(openTie x₁ x₂ h).indicator (fun _ => (1 : ℝ)) H| ≤ 1 := by
+        unfold Set.indicator; split_ifs <;> norm_num
+      exact (mul_le_of_le_one_right (gaussDens_nonneg hpd f H) hind).trans (henv t ⟨le_rfl, le_rfl⟩ H)
+    rw [integral_finsetSum _ fun x₁ _ => integrable_finsetSum _ fun x₂ _ => by
+      by_cases hR : x₁.2 ≠ x₂.2
+      · simp only [if_pos hR]; exact (hint_term x₁ x₂).const_mul _
+      · simp only [if_neg hR]; exact integrable_zero _ _ _]
+    rw [Finset.mul_sum]
+    refine Finset.sum_congr rfl fun x₁ _ => ?_
+    rw [integral_finsetSum _ fun x₂ _ => by
+      by_cases hR : x₁.2 ≠ x₂.2
+      · simp only [if_pos hR]; exact (hint_term x₁ x₂).const_mul _
+      · simp only [if_neg hR]; exact integrable_zero _ _ _]
+    rw [Finset.mul_sum]
+    refine Finset.sum_congr rfl fun x₂ _ => ?_
+    by_cases hR : x₁.2 ≠ x₂.2
+    · simp only [if_pos hR, dif_pos hR, integral_const_mul]; ring
+    · simp [hR]
+  -- Now prove convergence for each pair `(x₁, x₂)` with `x₁.2 ≠ x₂.2`
+  have hpair : ∀ (x₁ x₂ : IL × IR) (hR : x₁.2 ≠ x₂.2),
+      Tendsto (fun h : ℝ => h⁻¹ * ∫ H : IL × IR → ℝ,
+          gaussDens Sig f H * (openTie x₁ x₂ h).indicator (fun _ => (1 : ℝ)) H ∂volume)
+        (𝓝[>] 0) (𝓝 (crossingPair Sig f x₁ x₂ (fun he => hR (congrArg Prod.snd he)))) := by
+    intro x₁ x₂ hR
+    have hx : x₁ ≠ x₂ := fun he => hR (congrArg Prod.snd he)
+    -- Rewrite using `integral_split_coord` + `u = y x₁ + h * s`
+    have heq : ∀ᶠ h : ℝ in 𝓝[>] 0,
+        h⁻¹ * ∫ H : IL × IR → ℝ, gaussDens Sig f H * (openTie x₁ x₂ h).indicator (fun _ => (1 : ℝ)) H ∂volume =
+        ∫ y : {x : IL × IR // x ≠ x₂} → ℝ, ∫ s : ℝ,
+          (Set.Ioo (0 : ℝ) 1).indicator (fun s =>
+            gaussDens Sig f (ins x₂ y (y ⟨x₁, hx⟩ + h * s)) *
+              (openTie x₁ x₂ h).indicator (fun _ => (1 : ℝ)) (ins x₂ y (y ⟨x₁, hx⟩ + h * s))) s ∂volume ∂volume := by
+      filter_upwards [self_mem_nhdsWithin] with h hh
+      have hint_H : Integrable (fun H : IL × IR → ℝ =>
+          gaussDens Sig f H * (openTie x₁ x₂ h).indicator (fun _ => (1 : ℝ)) H) volume := by
+        refine ((integrable_exp_neg_sq_pi hc0 f).const_mul C0).mono'
+          (((continuous_gaussDens Sig f).measurable.mul
+            (measurable_const.indicator (isOpen_openTie x₁ x₂ h).measurableSet)).aestronglyMeasurable)
+          (ae_of_all _ fun H => ?_)
+        rw [Real.norm_eq_abs, abs_mul, abs_of_nonneg (gaussDens_nonneg hpd f H)]
+        have hind : |(openTie x₁ x₂ h).indicator (fun _ => (1 : ℝ)) H| ≤ 1 := by
+          unfold Set.indicator; split_ifs <;> norm_num
+        exact (mul_le_of_le_one_right (gaussDens_nonneg hpd f H) hind).trans (henv t ⟨le_rfl, le_rfl⟩ H)
+      rw [integral_split_coord x₂ hint_H, ← integral_const_mul]
+      refine integral_congr_ae (ae_of_all _ fun y => ?_)
+      have hcv : ∫ u : ℝ, gaussDens Sig f (ins x₂ y u) *
+            (openTie x₁ x₂ h).indicator (fun _ => (1 : ℝ)) (ins x₂ y u) ∂volume =
+          |h| * ∫ s : ℝ, gaussDens Sig f (ins x₂ y (y ⟨x₁, hx⟩ + h * s)) *
+            (openTie x₁ x₂ h).indicator (fun _ => (1 : ℝ)) (ins x₂ y (y ⟨x₁, hx⟩ + h * s)) ∂volume := by
+        have h1 := MeasureTheory.integral_add_left_eq_self (μ := volume)
+          (fun u => gaussDens Sig f (ins x₂ y u) *
+            (openTie x₁ x₂ h).indicator (fun _ => (1 : ℝ)) (ins x₂ y u)) (y ⟨x₁, hx⟩)
+        rw [← h1]
+        have h2 := Measure.integral_comp_mul_left
+          (fun u => gaussDens Sig f (ins x₂ y (y ⟨x₁, hx⟩ + u)) *
+            (openTie x₁ x₂ h).indicator (fun _ => (1 : ℝ)) (ins x₂ y (y ⟨x₁, hx⟩ + u))) h
+        rw [smul_eq_mul, abs_inv] at h2
+        calc ∫ u, gaussDens Sig f (ins x₂ y (y ⟨x₁, hx⟩ + u)) *
+              (openTie x₁ x₂ h).indicator (fun _ => (1 : ℝ)) (ins x₂ y (y ⟨x₁, hx⟩ + u)) ∂volume
+            = |h| * (|h|⁻¹ * ∫ u, gaussDens Sig f (ins x₂ y (y ⟨x₁, hx⟩ + u)) *
+                (openTie x₁ x₂ h).indicator (fun _ => (1 : ℝ)) (ins x₂ y (y ⟨x₁, hx⟩ + u)) ∂volume) := by
+                rw [mul_inv_cancel_left₀ (abs_pos.2 hh.ne').ne']
+          _ = |h| * ∫ s, gaussDens Sig f (ins x₂ y (y ⟨x₁, hx⟩ + h * s)) *
+                (openTie x₁ x₂ h).indicator (fun _ => (1 : ℝ)) (ins x₂ y (y ⟨x₁, hx⟩ + h * s)) ∂volume := by
+                rw [← h2]
+      dsimp only
+      rw [hcv, abs_of_pos hh, ← mul_assoc, inv_mul_cancel₀ hh.ne', one_mul]
+      refine integral_congr_ae (ae_of_all _ fun s => ?_)
+      by_cases hs : s ∈ Set.Ioo (0 : ℝ) 1
+      · rw [Set.indicator_of_mem hs]
+      · rw [Set.indicator_of_notMem hs]
+        have hnot : ins x₂ y (y ⟨x₁, hx⟩ + h * s) ∉ openTie x₁ x₂ h := fun hm => by
+          have h1 := hm.2.2.1; have h2 := hm.2.2.2.1
+          simp only [ins, dif_neg hx, dite_true] at h1 h2
+          exact hs ⟨by nlinarith, by nlinarith⟩
+        simp only [Set.indicator_of_notMem hnot, mul_zero]
+    refine Filter.Tendsto.congr' (heq.mono fun _ h => h.symm) ?_
+    let envY : ({x : IL × IR // x ≠ x₂} → ℝ) → ℝ := fun y =>
+      C0 * Real.exp (-c0 * ∑ z : {x : IL × IR // x ≠ x₂}, (y z - f z.1) ^ 2)
+    have henvY_int : Integrable envY volume :=
+      (integrable_exp_neg_sq_pi hc0 (fun z : {x : IL × IR // x ≠ x₂} => f z.1)).const_mul C0
+    have hdens_le : ∀ y u, gaussDens Sig f (ins x₂ y u) ≤ envY y := fun y u => by
+      refine (henv t ⟨le_rfl, le_rfl⟩ (ins x₂ y u)).trans ?_
+      refine mul_le_mul_of_nonneg_left (Real.exp_le_exp.2 ?_) hC0.le
+      have hsum_le : ∑ z : {x : IL × IR // x ≠ x₂}, (y z - f z.1) ^ 2 ≤
+          ∑ x : IL × IR, (ins x₂ y u x - f x) ^ 2 := by
+        rw [← Finset.add_sum_erase _ _ (Finset.mem_univ x₂)]
+        have hsub : ∑ z : {x : IL × IR // x ≠ x₂}, (y z - f z.1) ^ 2 =
+            ∑ x ∈ Finset.univ.erase x₂, (ins x₂ y u x - f x) ^ 2 := by
+          refine Finset.sum_bij (fun z _ => z.1) (fun z _ => Finset.mem_erase.2 ⟨z.2, Finset.mem_univ _⟩)
+            (fun _ _ _ _ h => Subtype.ext h) (fun x hx => ⟨⟨x, (Finset.mem_erase.1 hx).1⟩, Finset.mem_univ _, rfl⟩)
+            (fun z _ => by simp [ins, z.2])
+        rw [hsub]; linarith [sq_nonneg (ins x₂ y u x₂ - f x₂)]
+      nlinarith
+    have hinner_tendsto : ∀ᵐ y : {x : IL × IR // x ≠ x₂} → ℝ ∂volume,
+        Tendsto (fun h : ℝ => ∫ s : ℝ,
+            (Set.Ioo (0 : ℝ) 1).indicator (fun s =>
+              gaussDens Sig f (ins x₂ y (y ⟨x₁, hx⟩ + h * s)) *
+                (openTie x₁ x₂ h).indicator (fun _ => (1 : ℝ)) (ins x₂ y (y ⟨x₁, hx⟩ + h * s))) s ∂volume)
+          (𝓝[>] 0) (𝓝 ((tieSet x₁ x₂ hx).indicator (fun y => gaussDens Sig f (ins x₂ y (y ⟨x₁, hx⟩))) y)) := by
+      filter_upwards [compl_mem_ae_iff.2 volume_tieHyperplanes_zero] with y hy
+      have hnotie : ∀ a b : {x : IL × IR // x ≠ x₂}, a ≠ b → y a ≠ y b := fun a b hab heq => hy ⟨a, b, hab, heq⟩
+      have hlim_int : ∫ s : ℝ, (Set.Ioo (0 : ℝ) 1).indicator
+            (fun _ => (tieSet x₁ x₂ hx).indicator (fun y => gaussDens Sig f (ins x₂ y (y ⟨x₁, hx⟩))) y) s ∂volume =
+          (tieSet x₁ x₂ hx).indicator (fun y => gaussDens Sig f (ins x₂ y (y ⟨x₁, hx⟩))) y := by
+        rw [MeasureTheory.integral_indicator measurableSet_Ioo, setIntegral_const]
+        simp [Measure.real, Real.volume_Ioo]
+      rw [← hlim_int]
+      refine MeasureTheory.tendsto_integral_filter_of_dominated_convergence
+        (fun s => (Set.Ioo (0 : ℝ) 1).indicator (fun _ => envY y) s) ?_ ?_ ?_ ?_
+      · filter_upwards [self_mem_nhdsWithin] with h _
+        have hc_ins : Continuous (fun s : ℝ => ins x₂ y (y ⟨x₁, hx⟩ + h * s)) :=
+          continuous_pi fun x => by
+            by_cases hxx : x = x₂
+            · subst hxx; simp only [ins, dif_pos rfl]; exact continuous_const.add (continuous_const.mul continuous_id)
+            · simp only [ins, dif_neg hxx]; exact continuous_const
+        exact (((continuous_gaussDens Sig f).comp hc_ins).measurable.mul
+          ((measurable_const.indicator (isOpen_openTie x₁ x₂ h).measurableSet).comp hc_ins.measurable)).indicator
+          measurableSet_Ioo |>.aestronglyMeasurable
+      · filter_upwards [self_mem_nhdsWithin] with h _
+        filter_upwards with s
+        by_cases hs : s ∈ Set.Ioo (0 : ℝ) 1
+        · rw [Set.indicator_of_mem hs, Set.indicator_of_mem hs, Real.norm_eq_abs, abs_mul,
+            abs_of_nonneg (gaussDens_nonneg hpd f _)]
+          have hind : |(openTie x₁ x₂ h).indicator (fun _ => (1 : ℝ)) (ins x₂ y (y ⟨x₁, hx⟩ + h * s))| ≤ 1 := by
+            unfold Set.indicator; split_ifs <;> norm_num
+          exact (mul_le_of_le_one_right (gaussDens_nonneg hpd f _) hind).trans (hdens_le y _)
+        · simp [Set.indicator_of_notMem hs]
+      · exact (integrable_indicator_iff measurableSet_Ioo).2
+          (integrableOn_const (by simp : volume (Set.Ioo (0 : ℝ) 1) ≠ ⊤))
+      · filter_upwards with s
+        by_cases hs : s ∈ Set.Ioo (0 : ℝ) 1
+        · simp only [Set.indicator_of_mem hs]
+          have hd_lim : Tendsto (fun h : ℝ => gaussDens Sig f (ins x₂ y (y ⟨x₁, hx⟩ + h * s)))
+              (𝓝[>] 0) (𝓝 (gaussDens Sig f (ins x₂ y (y ⟨x₁, hx⟩)))) := by
+            have hc_ins : Continuous (fun h : ℝ => ins x₂ y (y ⟨x₁, hx⟩ + h * s)) :=
+              continuous_pi fun x => by
+                by_cases hxx : x = x₂
+                · subst hxx; simp only [ins, dif_pos rfl]; exact continuous_const.add (continuous_id.mul continuous_const)
+                · simp only [ins, dif_neg hxx]; exact continuous_const
+            have h0 := ((continuous_gaussDens Sig f).comp hc_ins).tendsto 0
+            simpa only [Function.comp_def, zero_mul, add_zero] using h0.mono_left nhdsWithin_le_nhds
+          have hi_lim := tendsto_tie_ind hR hnotie hs.1 hs.2
+          have hmul := hd_lim.mul hi_lim
+          convert hmul using 1
+          by_cases hmem : y ∈ tieSet x₁ x₂ hx <;> simp [hmem]
+        · simp [Set.indicator_of_notMem hs]
+    refine MeasureTheory.tendsto_integral_filter_of_dominated_convergence envY ?_ ?_ henvY_int hinner_tendsto
+    · filter_upwards [self_mem_nhdsWithin] with h _
+      have hc_ins : Continuous (fun yu : ({x : IL × IR // x ≠ x₂} → ℝ) × ℝ => ins x₂ yu.1 (yu.1 ⟨x₁, hx⟩ + h * yu.2)) :=
+        continuous_pi fun x => by
+          by_cases hxx : x = x₂
+          · rw [hxx]; simp only [ins, dif_pos rfl]
+            exact ((continuous_apply (⟨x₁, hx⟩ : {x : IL × IR // x ≠ x₂})).comp continuous_fst).add
+              (continuous_const.mul continuous_snd)
+          · simp only [ins, dif_neg hxx]
+            exact (continuous_apply (⟨x, hxx⟩ : {x : IL × IR // x ≠ x₂})).comp continuous_fst
+      have hmeas2 : Measurable (fun yu : ({x : IL × IR // x ≠ x₂} → ℝ) × ℝ =>
+          (Set.Ioo (0 : ℝ) 1).indicator (fun s =>
+            gaussDens Sig f (ins x₂ yu.1 (yu.1 ⟨x₁, hx⟩ + h * s)) *
+              (openTie x₁ x₂ h).indicator (fun _ => (1 : ℝ)) (ins x₂ yu.1 (yu.1 ⟨x₁, hx⟩ + h * s))) yu.2) := by
+        have hEq : (fun yu : ({x : IL × IR // x ≠ x₂} → ℝ) × ℝ =>
+            (Set.Ioo (0 : ℝ) 1).indicator (fun s =>
+              gaussDens Sig f (ins x₂ yu.1 (yu.1 ⟨x₁, hx⟩ + h * s)) *
+                (openTie x₁ x₂ h).indicator (fun _ => (1 : ℝ)) (ins x₂ yu.1 (yu.1 ⟨x₁, hx⟩ + h * s))) yu.2) =
+            (Set.univ ×ˢ Set.Ioo (0 : ℝ) 1).indicator (fun yu =>
+              gaussDens Sig f (ins x₂ yu.1 (yu.1 ⟨x₁, hx⟩ + h * yu.2)) *
+                (openTie x₁ x₂ h).indicator (fun _ => (1 : ℝ)) (ins x₂ yu.1 (yu.1 ⟨x₁, hx⟩ + h * yu.2))) := by
+          ext ⟨y, s⟩; by_cases hs : s ∈ Set.Ioo (0 : ℝ) 1 <;> simp [hs]
+        rw [hEq]
+        exact (((continuous_gaussDens Sig f).comp hc_ins).measurable.mul
+          ((measurable_const.indicator (isOpen_openTie x₁ x₂ h).measurableSet).comp hc_ins.measurable)).indicator
+          (MeasurableSet.univ.prod measurableSet_Ioo)
+      exact hmeas2.stronglyMeasurable.integral_prod_right.aestronglyMeasurable
+    · filter_upwards [self_mem_nhdsWithin] with h _
+      filter_upwards with y
+      have hle : ∀ s : ℝ, ‖(Set.Ioo (0 : ℝ) 1).indicator (fun s =>
+            gaussDens Sig f (ins x₂ y (y ⟨x₁, hx⟩ + h * s)) *
+              (openTie x₁ x₂ h).indicator (fun _ => (1 : ℝ)) (ins x₂ y (y ⟨x₁, hx⟩ + h * s))) s‖ ≤
+          (Set.Ioo (0 : ℝ) 1).indicator (fun _ => envY y) s := fun s => by
+        by_cases hs : s ∈ Set.Ioo (0 : ℝ) 1
+        · rw [Set.indicator_of_mem hs, Set.indicator_of_mem hs, Real.norm_eq_abs, abs_mul,
+            abs_of_nonneg (gaussDens_nonneg hpd f _)]
+          have hind : |(openTie x₁ x₂ h).indicator (fun _ => (1 : ℝ)) (ins x₂ y (y ⟨x₁, hx⟩ + h * s))| ≤ 1 := by
+            unfold Set.indicator; split_ifs <;> norm_num
+          exact (mul_le_of_le_one_right (gaussDens_nonneg hpd f _) hind).trans (hdens_le y _)
+        · simp [Set.indicator_of_notMem hs]
+      calc ‖∫ s : ℝ, (Set.Ioo (0 : ℝ) 1).indicator (fun s =>
+              gaussDens Sig f (ins x₂ y (y ⟨x₁, hx⟩ + h * s)) *
+                (openTie x₁ x₂ h).indicator (fun _ => (1 : ℝ)) (ins x₂ y (y ⟨x₁, hx⟩ + h * s))) s ∂volume‖
+          ≤ ∫ s : ℝ, ‖(Set.Ioo (0 : ℝ) 1).indicator (fun s =>
+              gaussDens Sig f (ins x₂ y (y ⟨x₁, hx⟩ + h * s)) *
+                (openTie x₁ x₂ h).indicator (fun _ => (1 : ℝ)) (ins x₂ y (y ⟨x₁, hx⟩ + h * s))) s‖ ∂volume :=
+            norm_integral_le_integral_norm _
+        _ ≤ ∫ s : ℝ, (Set.Ioo (0 : ℝ) 1).indicator (fun _ => envY y) s ∂volume :=
+            integral_mono_of_nonneg (ae_of_all _ fun _ => norm_nonneg _)
+              ((integrable_indicator_iff measurableSet_Ioo).2
+                (integrableOn_const (by simp : volume (Set.Ioo (0 : ℝ) 1) ≠ ⊤))) (ae_of_all _ hle)
+        _ = envY y := by
+            rw [MeasureTheory.integral_indicator measurableSet_Ioo, setIntegral_const]
+            simp [Measure.real, Real.volume_Ioo]
+  -- Combine over all pairs `(x₁, x₂)`
+  refine Filter.Tendsto.congr' (Filter.Eventually.mono self_mem_nhdsWithin fun h hh => (hpart h hh).symm) ?_
+  unfold crossingJ
+  refine tendsto_finsetSum Finset.univ fun x₁ _ => tendsto_finsetSum Finset.univ fun x₂ _ => ?_
+  by_cases hR : x₁.2 ≠ x₂.2
+  · simp only [dif_pos hR]
+    exact (hpair x₁ x₂ hR).const_mul (P x₁ x₂)
+  · simp only [dif_neg hR]; exact tendsto_const_nhds
+
+/-- On `[t₀, t₁] ⊆ [0, 1]` where `Σ_t ≻ 0`, `β * E[avgPair β 1 (H_t) P]` is uniformly bounded and converges
+pointwise to `crossingJ P A B f t` as `β → +∞`. -/
+private lemma beta_avgPair_tendsto_and_bound (P : IL × IR → IL × IR → ℝ) (hP : ∀ x y, x.2 = y.2 → P x y = 0)
+    (A B : Matrix (IL × IR) (Fin (N + 1)) ℝ) (f : IL × IR → ℝ)
+    {t₀ t₁ : ℝ} (ht₀ : 0 ≤ t₀) (ht₁ : t₁ ≤ 1) (ht : t₀ ≤ t₁)
+    (hpd : ∀ t ∈ Set.Icc t₀ t₁, ((√t • A + √(1 - t) • B) * (√t • A + √(1 - t) • B)ᵀ).PosDef) :
+    (∃ K : ℝ, ∀ t ∈ Set.Icc t₀ t₁, ∀ β > 0, |β * ∫ g, avgPair β 1 (Ht A B f t g) P ∂γ| ≤ K) ∧
+    (∀ t ∈ Set.Icc t₀ t₁,
+      Tendsto (fun β : ℝ => β * ∫ g, avgPair β 1 (Ht A B f t g) P ∂γ) atTop (𝓝 (crossingJ P A B f t))) := by
+  obtain ⟨C0, hC0, c0, hc0, henv⟩ := gaussDens_envelope A B f ht₀ ht₁ ht hpd
+  let Sigt : ℝ → Matrix (IL × IR) (IL × IR) ℝ := fun t => (√t • A + √(1 - t) • B) * (√t • A + √(1 - t) • B)ᵀ
+  let envY : ∀ (x₂ : IL × IR), ({x : IL × IR // x ≠ x₂} → ℝ) → ℝ := fun x₂ y =>
+    C0 * Real.exp (-c0 * ∑ z : {x : IL × IR // x ≠ x₂}, (y z - f z.1) ^ 2)
+  have henvY_int : ∀ x₂, Integrable (envY x₂) volume := fun x₂ =>
+    (integrable_exp_neg_sq_pi hc0 (fun z : {x : IL × IR // x ≠ x₂} => f z.1)).const_mul C0
+  have hdens_le : ∀ t ∈ Set.Icc t₀ t₁, ∀ x₂ y u, gaussDens (Sigt t) f (ins x₂ y u) ≤ envY x₂ y :=
+    fun t htI x₂ y u => by
+      refine (henv t htI (ins x₂ y u)).trans ?_
+      refine mul_le_mul_of_nonneg_left (Real.exp_le_exp.2 ?_) hC0.le
+      have hsum_le : ∑ z : {x : IL × IR // x ≠ x₂}, (y z - f z.1) ^ 2 ≤
+          ∑ x : IL × IR, (ins x₂ y u x - f x) ^ 2 := by
+        rw [← Finset.add_sum_erase _ _ (Finset.mem_univ x₂)]
+        have hsub : ∑ z : {x : IL × IR // x ≠ x₂}, (y z - f z.1) ^ 2 =
+            ∑ x ∈ Finset.univ.erase x₂, (ins x₂ y u x - f x) ^ 2 := by
+          refine Finset.sum_bij (fun z _ => z.1) (fun z _ => Finset.mem_erase.2 ⟨z.2, Finset.mem_univ _⟩)
+            (fun _ _ _ _ h => Subtype.ext h) (fun x hx => ⟨⟨x, (Finset.mem_erase.1 hx).1⟩, Finset.mem_univ _, rfl⟩)
+            (fun z _ => by simp [ins, z.2])
+        rw [hsub]; linarith [sq_nonneg (ins x₂ y u x₂ - f x₂)]
+      nlinarith
+  -- Change-of-variables formula for each pair `(x₁, x₂)` with `x₁.2 ≠ x₂.2`
+  have hpair_eq : ∀ t ∈ Set.Icc t₀ t₁, ∀ β > 0, ∀ (x₁ x₂ : IL × IR) (hR : x₁.2 ≠ x₂.2),
+      let hx : x₁ ≠ x₂ := fun he => hR (congrArg Prod.snd he)
+      β * ∫ g, wt β 1 (Ht A B f t g) x₁ * wt β 1 (Ht A B f t g) x₂ ∂γ =
+        ∫ y : {x : IL × IR // x ≠ x₂} → ℝ, ∫ v : ℝ,
+          gaussDens (Sigt t) f (ins x₂ y (y ⟨x₁, hx⟩ + v / β)) *
+            (wt β 1 (ins x₂ y (y ⟨x₁, hx⟩ + v / β)) x₁ * wt β 1 (ins x₂ y (y ⟨x₁, hx⟩ + v / β)) x₂) ∂volume ∂volume := by
+    intro t htI β hβ x₁ x₂ hR hx
+    set M := √t • A + √(1 - t) • B
+    have hHt : ∀ g, Ht A B f t g = M *ᵥ g + f := fun g => by simp [Ht, M, add_mulVec, smul_mulVec]
+    simp_rw [hHt]
+    have hc_wt : Continuous (fun H : IL × IR → ℝ => wt β 1 H x₁ * wt β 1 H x₂) :=
+      ((contDiff_wt (β := β) (m := 1) x₁).continuous).mul ((contDiff_wt (β := β) (m := 1) x₂).continuous)
+    rw [integral_affine_gaussPi M f (hpd t htI) hc_wt.aestronglyMeasurable]
+    have hint_H : Integrable (fun H : IL × IR → ℝ => gaussDens (Sigt t) f H * (wt β 1 H x₁ * wt β 1 H x₂)) volume := by
+      refine ((integrable_exp_neg_sq_pi hc0 f).const_mul C0).mono'
+        ((continuous_gaussDens (Sigt t) f).mul hc_wt).aestronglyMeasurable (ae_of_all _ fun H => ?_)
+      have hwt_nn : 0 ≤ wt β 1 H x₁ * wt β 1 H x₂ := by
+        unfold wt; exact mul_nonneg (mul_nonneg (pw_pos _ _ _ _).le (om_pos _ _ _ _).le)
+          (mul_nonneg (pw_pos _ _ _ _).le (om_pos _ _ _ _).le)
+      rw [Real.norm_eq_abs, abs_mul, abs_of_nonneg (gaussDens_nonneg (hpd t htI) f H), abs_of_nonneg hwt_nn]
+      have hle1 : wt β 1 H x₁ * wt β 1 H x₂ ≤ 1 := (wt_pair_le_exp hβ H x₁ x₂).trans (Real.exp_le_one_iff.2 (by linarith [abs_nonneg (β * (H x₂ - H x₁))]))
+      exact (mul_le_of_le_one_right (gaussDens_nonneg (hpd t htI) f H) hle1).trans (henv t htI H)
+    rw [integral_split_coord x₂ hint_H, ← integral_const_mul]
+    refine integral_congr_ae (ae_of_all _ fun y => ?_)
+    dsimp only
+    have h1 := MeasureTheory.integral_add_left_eq_self (μ := volume)
+      (fun u => gaussDens (Sigt t) f (ins x₂ y u) * (wt β 1 (ins x₂ y u) x₁ * wt β 1 (ins x₂ y u) x₂)) (y ⟨x₁, hx⟩)
+    rw [← h1]
+    have h2 := Measure.integral_comp_div
+      (fun u => gaussDens (Sigt t) f (ins x₂ y (y ⟨x₁, hx⟩ + u)) *
+        (wt β 1 (ins x₂ y (y ⟨x₁, hx⟩ + u)) x₁ * wt β 1 (ins x₂ y (y ⟨x₁, hx⟩ + u)) x₂)) β
+    rw [abs_of_pos hβ, smul_eq_mul] at h2
+    exact h2.symm
+  -- Split `avgPair` into pairs
+  have havg_eq : ∀ t ∈ Set.Icc t₀ t₁, ∀ β > 0,
+      β * ∫ g, avgPair β 1 (Ht A B f t g) P ∂γ =
+        ∑ x₁ : IL × IR, ∑ x₂ : IL × IR,
+          if x₁.2 ≠ x₂.2 then P x₁ x₂ * (β * ∫ g, wt β 1 (Ht A B f t g) x₁ * wt β 1 (Ht A B f t g) x₂ ∂γ) else 0 := by
+    intro t htI β hβ
+    have hint_pair : ∀ x₁ x₂ : IL × IR,
+        Integrable (fun g => wt β 1 (Ht A B f t g) x₁ * wt β 1 (Ht A B f t g) x₂) γ := fun x₁ x₂ => by
+      have hcHt : Continuous (fun g : Fin (N + 1) → ℝ => Ht A B f t g) := by
+        unfold Ht
+        exact (((contMV A).const_smul (√t)).add ((contMV B).const_smul (√(1 - t)))).add continuous_const
+      refine (integrable_const (1 : ℝ)).mono'
+        ((((contDiff_wt (β := β) (m := 1) x₁).continuous.mul (contDiff_wt (β := β) (m := 1) x₂).continuous).comp
+          hcHt).aestronglyMeasurable)
+        (ae_of_all _ fun g => ?_)
+      have hwt_nn : 0 ≤ wt β 1 (Ht A B f t g) x₁ * wt β 1 (Ht A B f t g) x₂ := by
+        unfold wt; exact mul_nonneg (mul_nonneg (pw_pos _ _ _ _).le (om_pos _ _ _ _).le)
+          (mul_nonneg (pw_pos _ _ _ _).le (om_pos _ _ _ _).le)
+      rw [Real.norm_eq_abs, abs_of_nonneg hwt_nn]
+      exact (wt_pair_le_exp hβ _ x₁ x₂).trans (Real.exp_le_one_iff.2 (by linarith [abs_nonneg (β * (Ht A B f t g x₂ - Ht A B f t g x₁))]))
+    have hdef : ∀ g, avgPair β 1 (Ht A B f t g) P =
+        ∑ x₁ : IL × IR, ∑ x₂ : IL × IR,
+          if x₁.2 ≠ x₂.2 then P x₁ x₂ * (wt β 1 (Ht A B f t g) x₁ * wt β 1 (Ht A B f t g) x₂) else 0 := fun g => by
+      unfold avgPair
+      refine Finset.sum_congr rfl fun x₁ _ => Finset.sum_congr rfl fun x₂ _ => ?_
+      by_cases hR : x₁.2 = x₂.2
+      · simp [hR, hP x₁ x₂ hR]
+      · simp [hR]; ring
+    simp_rw [hdef]
+    rw [integral_finsetSum _ fun x₁ _ => integrable_finsetSum _ fun x₂ _ => by
+      by_cases hR : x₁.2 ≠ x₂.2
+      · simp only [if_pos hR]; exact (hint_pair x₁ x₂).const_mul _
+      · simp only [if_neg hR]; exact integrable_zero _ _ _]
+    rw [Finset.mul_sum]
+    refine Finset.sum_congr rfl fun x₁ _ => ?_
+    rw [integral_finsetSum _ fun x₂ _ => by
+      by_cases hR : x₁.2 ≠ x₂.2
+      · simp only [if_pos hR]; exact (hint_pair x₁ x₂).const_mul _
+      · simp only [if_neg hR]; exact integrable_zero _ _ _]
+    rw [Finset.mul_sum]
+    refine Finset.sum_congr rfl fun x₂ _ => ?_
+    by_cases hR : x₁.2 ≠ x₂.2
+    · simp only [if_pos hR, integral_const_mul]; ring
+    · simp [hR]
+  -- Pointwise bound on each pair integrand: `≤ envY x₂ y * exp(-|v|)`
+  have hpt_le : ∀ t ∈ Set.Icc t₀ t₁, ∀ β > 0, ∀ (x₁ x₂ : IL × IR) (hR : x₁.2 ≠ x₂.2)
+      (y : {x : IL × IR // x ≠ x₂} → ℝ) (v : ℝ),
+      let hx : x₁ ≠ x₂ := fun he => hR (congrArg Prod.snd he)
+      ‖gaussDens (Sigt t) f (ins x₂ y (y ⟨x₁, hx⟩ + v / β)) *
+        (wt β 1 (ins x₂ y (y ⟨x₁, hx⟩ + v / β)) x₁ * wt β 1 (ins x₂ y (y ⟨x₁, hx⟩ + v / β)) x₂)‖ ≤
+      envY x₂ y * Real.exp (-|v|) := fun t htI β hβ x₁ x₂ hR y v => by
+    intro hx
+    have hnn1 := gaussDens_nonneg (hpd t htI) f (ins x₂ y (y ⟨x₁, hx⟩ + v / β))
+    have hnn2 : 0 ≤ wt β 1 (ins x₂ y (y ⟨x₁, hx⟩ + v / β)) x₁ * wt β 1 (ins x₂ y (y ⟨x₁, hx⟩ + v / β)) x₂ := by
+      unfold wt; exact mul_nonneg (mul_nonneg (pw_pos _ _ _ _).le (om_pos _ _ _ _).le)
+        (mul_nonneg (pw_pos _ _ _ _).le (om_pos _ _ _ _).le)
+    rw [Real.norm_eq_abs, abs_of_nonneg (mul_nonneg hnn1 hnn2)]
+    have hwt := wt_pair_le_exp hβ (ins x₂ y (y ⟨x₁, hx⟩ + v / β)) x₁ x₂
+    have hdiff : β * (ins x₂ y (y ⟨x₁, hx⟩ + v / β) x₂ - ins x₂ y (y ⟨x₁, hx⟩ + v / β) x₁) = v := by
+      simp only [ins, dite_true, dif_neg hx]
+      rw [add_sub_cancel_left, mul_div_cancel₀ v hβ.ne']
+    rw [hdiff] at hwt
+    exact mul_le_mul (hdens_le t htI x₂ y _) hwt hnn2 (mul_nonneg hC0.le (Real.exp_nonneg _))
+  -- (1) Uniform bound
+  refine ⟨⟨∑ x₁ : IL × IR, ∑ x₂ : IL × IR, |P x₁ x₂| * ((∫ y, envY x₂ y ∂volume) * (∫ v, Real.exp (-|v|) ∂volume)),
+      fun t htI β hβ => ?_⟩, fun t htI => ?_⟩
+  · rw [havg_eq t htI β hβ]
+    refine (Finset.abs_sum_le_sum_abs _ _).trans (Finset.sum_le_sum fun x₁ _ => ?_)
+    refine (Finset.abs_sum_le_sum_abs _ _).trans (Finset.sum_le_sum fun x₂ _ => ?_)
+    by_cases hR : x₁.2 ≠ x₂.2
+    · rw [if_pos hR, abs_mul, hpair_eq t htI β hβ x₁ x₂ hR]
+      refine mul_le_mul_of_nonneg_left ?_ (abs_nonneg _)
+      have hx : x₁ ≠ x₂ := fun he => hR (congrArg Prod.snd he)
+      have hinner : ∀ y : {x : IL × IR // x ≠ x₂} → ℝ,
+          ‖∫ v : ℝ, gaussDens (Sigt t) f (ins x₂ y (y ⟨x₁, hx⟩ + v / β)) *
+            (wt β 1 (ins x₂ y (y ⟨x₁, hx⟩ + v / β)) x₁ *
+              wt β 1 (ins x₂ y (y ⟨x₁, hx⟩ + v / β)) x₂) ∂volume‖ ≤
+          envY x₂ y * ∫ v : ℝ, Real.exp (-|v|) ∂volume := fun y => by
+        calc ‖∫ v : ℝ, gaussDens (Sigt t) f (ins x₂ y (y ⟨x₁, hx⟩ + v / β)) *
+              (wt β 1 (ins x₂ y (y ⟨x₁, hx⟩ + v / β)) x₁ *
+                wt β 1 (ins x₂ y (y ⟨x₁, hx⟩ + v / β)) x₂) ∂volume‖
+            ≤ ∫ v : ℝ, ‖gaussDens (Sigt t) f (ins x₂ y (y ⟨x₁, hx⟩ + v / β)) *
+              (wt β 1 (ins x₂ y (y ⟨x₁, hx⟩ + v / β)) x₁ *
+                wt β 1 (ins x₂ y (y ⟨x₁, hx⟩ + v / β)) x₂)‖ ∂volume := norm_integral_le_integral_norm _
+          _ ≤ ∫ v, envY x₂ y * Real.exp (-|v|) ∂volume :=
+              integral_mono_of_nonneg (ae_of_all _ fun _ => norm_nonneg _) (integrable_exp_neg_abs.const_mul _)
+                (ae_of_all _ fun v => hpt_le t htI β hβ x₁ x₂ hR y v)
+          _ = envY x₂ y * ∫ v, Real.exp (-|v|) ∂volume := integral_const_mul _ _
+      rw [← Real.norm_eq_abs]
+      calc ‖∫ y : {x : IL × IR // x ≠ x₂} → ℝ, ∫ v : ℝ, gaussDens (Sigt t) f (ins x₂ y (y ⟨x₁, hx⟩ + v / β)) *
+            (wt β 1 (ins x₂ y (y ⟨x₁, hx⟩ + v / β)) x₁ *
+              wt β 1 (ins x₂ y (y ⟨x₁, hx⟩ + v / β)) x₂) ∂volume ∂volume‖
+          ≤ ∫ y : {x : IL × IR // x ≠ x₂} → ℝ, ‖∫ v : ℝ, gaussDens (Sigt t) f (ins x₂ y (y ⟨x₁, hx⟩ + v / β)) *
+            (wt β 1 (ins x₂ y (y ⟨x₁, hx⟩ + v / β)) x₁ *
+              wt β 1 (ins x₂ y (y ⟨x₁, hx⟩ + v / β)) x₂) ∂volume‖ ∂volume := norm_integral_le_integral_norm _
+        _ ≤ ∫ y, envY x₂ y * ∫ v, Real.exp (-|v|) ∂volume ∂volume :=
+            integral_mono_of_nonneg (ae_of_all _ fun _ => norm_nonneg _) ((henvY_int x₂).mul_const _)
+              (ae_of_all _ hinner)
+        _ = (∫ y, envY x₂ y ∂volume) * ∫ v, Real.exp (-|v|) ∂volume := integral_mul_const _ _
+    · rw [if_neg hR, abs_zero]
+      exact mul_nonneg (abs_nonneg _) (mul_nonneg (integral_nonneg fun _ => by dsimp [envY]; positivity)
+        (integral_nonneg fun _ => (Real.exp_pos _).le))
+  -- (2) Pointwise convergence as `β → +∞`
+  · refine Filter.Tendsto.congr' ((Filter.eventually_gt_atTop (0 : ℝ)).mono fun β hβ => (havg_eq t htI β hβ).symm) ?_
+    unfold crossingJ
+    refine tendsto_finsetSum Finset.univ fun x₁ _ => tendsto_finsetSum Finset.univ fun x₂ _ => ?_
+    by_cases hR : x₁.2 ≠ x₂.2
+    · simp only [dif_pos hR, if_pos hR]
+      refine Filter.Tendsto.const_mul (P x₁ x₂) ?_
+      have hx : x₁ ≠ x₂ := fun he => hR (congrArg Prod.snd he)
+      refine Filter.Tendsto.congr' ((Filter.eventually_gt_atTop (0 : ℝ)).mono fun β hβ =>
+        (hpair_eq t htI β hβ x₁ x₂ hR).symm) ?_
+      have hinner_lim : ∀ᵐ y : {x : IL × IR // x ≠ x₂} → ℝ ∂volume,
+          Tendsto (fun β : ℝ => ∫ v : ℝ,
+              gaussDens (Sigt t) f (ins x₂ y (y ⟨x₁, hx⟩ + v / β)) *
+                (wt β 1 (ins x₂ y (y ⟨x₁, hx⟩ + v / β)) x₁ * wt β 1 (ins x₂ y (y ⟨x₁, hx⟩ + v / β)) x₂) ∂volume)
+            atTop (𝓝 ((tieSet x₁ x₂ hx).indicator (fun y => gaussDens (Sigt t) f (ins x₂ y (y ⟨x₁, hx⟩))) y)) := by
+        filter_upwards [compl_mem_ae_iff.2 volume_tieHyperplanes_zero] with y hy
+        have hnotie : ∀ a b : {x : IL × IR // x ≠ x₂}, a ≠ b → y a ≠ y b := fun a b hab heq => hy ⟨a, b, hab, heq⟩
+        have hlim_eq : ∫ v : ℝ, (tieSet x₁ x₂ hx).indicator
+              (fun y => gaussDens (Sigt t) f (ins x₂ y (y ⟨x₁, hx⟩)) * (Real.exp (-v) / (1 + Real.exp (-v)) ^ 2)) y ∂volume =
+            (tieSet x₁ x₂ hx).indicator (fun y => gaussDens (Sigt t) f (ins x₂ y (y ⟨x₁, hx⟩))) y := by
+          by_cases hmem : y ∈ tieSet x₁ x₂ hx
+          · simp only [Set.indicator_of_mem hmem, integral_const_mul, integral_logistic_deriv, mul_one]
+          · simp [Set.indicator_of_notMem hmem]
+        rw [← hlim_eq]
+        refine MeasureTheory.tendsto_integral_filter_of_dominated_convergence
+          (fun v => envY x₂ y * Real.exp (-|v|)) ?_ ?_ (integrable_exp_neg_abs.const_mul _) ?_
+        · filter_upwards [Filter.eventually_gt_atTop (0 : ℝ)] with β _
+          have hc_ins : Continuous (fun v : ℝ => ins x₂ y (y ⟨x₁, hx⟩ + v / β)) :=
+            continuous_pi fun x => by
+              by_cases hxx : x = x₂
+              · subst hxx; simp only [ins, dif_pos rfl]; exact continuous_const.add (continuous_id.div_const β)
+              · simp only [ins, dif_neg hxx]; exact continuous_const
+          exact (((continuous_gaussDens (Sigt t) f).comp hc_ins).mul
+            ((((contDiff_wt (β := β) (m := 1) x₁).continuous).comp hc_ins).mul
+              (((contDiff_wt (β := β) (m := 1) x₂).continuous).comp hc_ins))).aestronglyMeasurable
+        · filter_upwards [Filter.eventually_gt_atTop (0 : ℝ)] with β hβ
+          exact ae_of_all _ fun v => hpt_le t htI β hβ x₁ x₂ hR y v
+        · filter_upwards with v
+          have hd_lim : Tendsto (fun β : ℝ => gaussDens (Sigt t) f (ins x₂ y (y ⟨x₁, hx⟩ + v / β)))
+              atTop (𝓝 (gaussDens (Sigt t) f (ins x₂ y (y ⟨x₁, hx⟩)))) := by
+            have hdiv0 : Tendsto (fun β : ℝ => v / β) atTop (𝓝 0) := tendsto_const_nhds.div_atTop tendsto_id
+            have hins_lim : Tendsto (fun β : ℝ => ins x₂ y (y ⟨x₁, hx⟩ + v / β)) atTop (𝓝 (ins x₂ y (y ⟨x₁, hx⟩))) :=
+              tendsto_pi_nhds.2 fun x => by
+                by_cases hxx : x = x₂
+                · subst hxx; simp only [ins, dif_pos rfl]; simpa using hdiv0.const_add (y ⟨x₁, hx⟩)
+                · simp only [ins, dif_neg hxx]; exact tendsto_const_nhds
+            exact ((continuous_gaussDens (Sigt t) f).tendsto _).comp hins_lim
+          have hw_lim := tendsto_wt_pair hR hnotie v
+          have hmul := hd_lim.mul hw_lim
+          convert hmul using 1
+          by_cases hmem : y ∈ tieSet x₁ x₂ hx <;> simp [hmem]
+      refine MeasureTheory.tendsto_integral_filter_of_dominated_convergence
+        (fun y => envY x₂ y * ∫ v : ℝ, Real.exp (-|v|) ∂volume) ?_ ?_ ((henvY_int x₂).mul_const _) hinner_lim
+      · filter_upwards [Filter.eventually_gt_atTop (0 : ℝ)] with β _
+        have hc_ins : Continuous (fun yv : ({x : IL × IR // x ≠ x₂} → ℝ) × ℝ => ins x₂ yv.1 (yv.1 ⟨x₁, hx⟩ + yv.2 / β)) :=
+          continuous_pi fun x => by
+            by_cases hxx : x = x₂
+            · rw [hxx]; simp only [ins, dif_pos rfl]
+              exact ((continuous_apply (⟨x₁, hx⟩ : {x : IL × IR // x ≠ x₂})).comp continuous_fst).add (continuous_snd.div_const β)
+            · simp only [ins, dif_neg hxx]
+              exact (continuous_apply (⟨x, hxx⟩ : {x : IL × IR // x ≠ x₂})).comp continuous_fst
+        have hc2 : Continuous (fun yv : ({x : IL × IR // x ≠ x₂} → ℝ) × ℝ =>
+            gaussDens (Sigt t) f (ins x₂ yv.1 (yv.1 ⟨x₁, hx⟩ + yv.2 / β)) *
+              (wt β 1 (ins x₂ yv.1 (yv.1 ⟨x₁, hx⟩ + yv.2 / β)) x₁ *
+                wt β 1 (ins x₂ yv.1 (yv.1 ⟨x₁, hx⟩ + yv.2 / β)) x₂)) :=
+          ((continuous_gaussDens (Sigt t) f).comp hc_ins).mul
+            ((((contDiff_wt (β := β) (m := 1) x₁).continuous).comp hc_ins).mul
+              (((contDiff_wt (β := β) (m := 1) x₂).continuous).comp hc_ins))
+        exact hc2.stronglyMeasurable.integral_prod_right.aestronglyMeasurable
+      · filter_upwards [Filter.eventually_gt_atTop (0 : ℝ)] with β hβ
+        filter_upwards with y
+        calc ‖∫ v, _ ∂volume‖ ≤ ∫ v, ‖_‖ ∂volume := norm_integral_le_integral_norm _
+          _ ≤ ∫ v, envY x₂ y * Real.exp (-|v|) ∂volume :=
+              integral_mono_of_nonneg (ae_of_all _ fun _ => norm_nonneg _) (integrable_exp_neg_abs.const_mul _)
+                (ae_of_all _ fun v => hpt_le t htI β hβ x₁ x₂ hR y v)
+          _ = envY x₂ y * ∫ v, Real.exp (-|v|) ∂volume := integral_const_mul _ _
+    · simp only [dif_neg hR, if_neg hR]; exact tendsto_const_nhds
+
+/-- Unified crossing identity on `[t₀, t₁] ⊆ [0, 1]` where `Σ_t ≻ 0`. -/
+private lemma crossing_on_Icc [Nontrivial IR] {N : ℕ}
+    (A B : Matrix (IL × IR) (Fin (N + 1)) ℝ) (f : IL × IR → ℝ)
+    (hAB : A * Bᵀ = 0) (n c : ℝ) (P : IL × IR → IL × IR → ℝ)
+    (hD : ∀ x y, (A * Aᵀ - B * Bᵀ) x y = n * P x y - c)
+    (hP : ∀ x y, x.2 = y.2 → P x y = 0)
+    {t₀ t₁ : ℝ} (ht₀ : 0 ≤ t₀) (ht₁ : t₁ ≤ 1) (ht : t₀ ≤ t₁)
+    (hpd : ∀ t ∈ Set.Icc t₀ t₁, ((√t • A + √(1 - t) • B) * (√t • A + √(1 - t) • B)ᵀ).PosDef) :
+    ∫ g, Vmm (Ht A B f t₁ g) ∂(gaussPi (N + 1)) - ∫ g, Vmm (Ht A B f t₀ g) ∂(gaussPi (N + 1)) =
+      n / 2 * ∫ t in t₀..t₁, crossingJ P A B f t := by
+  -- For every `β > 0`, `rsb` on `[t₀, t₁]`:
+  have hrsb : ∀ β > 0,
+      ∫ g, Fnest β 1 (Ht A B f t₁ g) ∂(gaussPi (N + 1)) - ∫ g, Fnest β 1 (Ht A B f t₀ g) ∂(gaussPi (N + 1)) =
+        n / 2 * ∫ t in t₀..t₁, β * ∫ g, avgPair β 1 (Ht A B f t g) P ∂(gaussPi (N + 1)) := fun β hβ => by
+    have hcont := (prop_rsb A B f hβ.ne' one_ne_zero hAB).1.mono (Set.Icc_subset_Icc ht₀ ht₁)
+    have hderiv : ∀ t ∈ Set.Ioo t₀ t₁,
+        HasDerivAt (fun t => ∫ g, Fnest β 1 (Ht A B f t g) ∂(gaussPi (N + 1)))
+          (β * n * 1 / 2 * ∫ g, avgPair β 1 (Ht A B f t g) P ∂(gaussPi (N + 1))) t := fun t htI =>
+      prop_rsb_shell A B f hβ.ne' one_ne_zero hAB n c P hD hP ⟨lt_of_le_of_lt ht₀ htI.1, lt_of_lt_of_le htI.2 ht₁⟩
+    have hint : IntervalIntegrable (fun t => β * n * 1 / 2 * ∫ g, avgPair β 1 (Ht A B f t g) P ∂(gaussPi (N + 1)))
+        volume t₀ t₁ :=
+      (continuous_const.mul (continuous_EavgPair A B f P)).intervalIntegrable t₀ t₁
+    have hftc := intervalIntegral.integral_eq_sub_of_hasDerivAt_of_le ht hcont hderiv hint
+    rw [← hftc, ← intervalIntegral.integral_const_mul]
+    refine intervalIntegral.integral_congr fun t _ => by ring
+  -- LHS limit as `β → +∞` via `Fnest_bounds`
+  have hlhs_t : ∀ t ∈ Set.Icc (0 : ℝ) 1,
+      Tendsto (fun β : ℝ => ∫ g, Fnest β 1 (Ht A B f t g) ∂(gaussPi (N + 1)))
+        atTop (𝓝 (∫ g, Vmm (Ht A B f t g) ∂(gaussPi (N + 1)))) := fun t htI => by
+    set C_err := max (Real.log (Fintype.card IR)) (Real.log (Fintype.card IL))
+    have hdiff : ∀ᶠ β : ℝ in atTop,
+        |∫ g, Fnest β 1 (Ht A B f t g) ∂(gaussPi (N + 1)) - ∫ g, Vmm (Ht A B f t g) ∂(gaussPi (N + 1))| ≤ C_err / β := by
+      filter_upwards [Filter.eventually_gt_atTop (0 : ℝ)] with β hβ
+      have hVint := integrable_Vmm (f := f) one_pos one_pos (√t • A + √(1 - t) • B)
+      have hFint : Integrable (fun g => Fnest β 1 ((√t • A + √(1 - t) • B) *ᵥ g + f)) (gaussPi (N + 1)) :=
+        integrable_Fnest hβ one_pos
+          ((contMV (√t • A + √(1 - t) • B)).add continuous_const).aestronglyMeasurable hVint
+      have hHt : ∀ g, Ht A B f t g = (√t • A + √(1 - t) • B) *ᵥ g + f := fun g => by
+        simp [Ht, add_mulVec, smul_mulVec]
+      simp_rw [hHt]
+      rw [← MeasureTheory.integral_sub hFint hVint]
+      calc |∫ g, (Fnest β 1 ((√t • A + √(1 - t) • B) *ᵥ g + f) - Vmm ((√t • A + √(1 - t) • B) *ᵥ g + f)) ∂(gaussPi (N + 1))|
+          ≤ ∫ g, |Fnest β 1 ((√t • A + √(1 - t) • B) *ᵥ g + f) - Vmm ((√t • A + √(1 - t) • B) *ᵥ g + f)| ∂(gaussPi (N + 1)) :=
+            abs_integral_le_integral_abs
+        _ ≤ ∫ _g, C_err / β ∂(gaussPi (N + 1)) := by
+            refine integral_mono_of_nonneg (ae_of_all _ fun _ => abs_nonneg _) (integrable_const _) (ae_of_all _ fun g => ?_)
+            have hb := Fnest_bounds hβ one_pos ((√t • A + √(1 - t) • B) *ᵥ g + f)
+            rw [mul_one] at hb
+            rw [abs_le]
+            constructor
+            · have : Real.log (Fintype.card IR) / β ≤ C_err / β := div_le_div_of_nonneg_right (le_max_left _ _) hβ.le
+              linarith [hb.1]
+            · have : Real.log (Fintype.card IL) / β ≤ C_err / β := div_le_div_of_nonneg_right (le_max_right _ _) hβ.le
+              linarith [hb.2]
+        _ = C_err / β := by simp [probReal_univ]
+    have h0 : Tendsto (fun β : ℝ => C_err / β) atTop (𝓝 0) := tendsto_const_nhds.div_atTop tendsto_id
+    simp_rw [← Real.norm_eq_abs] at hdiff
+    exact tendsto_iff_norm_sub_tendsto_zero.2 (squeeze_zero' (Filter.Eventually.of_forall fun _ => norm_nonneg _) hdiff h0)
+  have hlhs : Tendsto (fun β : ℝ => ∫ g, Fnest β 1 (Ht A B f t₁ g) ∂(gaussPi (N + 1)) -
+        ∫ g, Fnest β 1 (Ht A B f t₀ g) ∂(gaussPi (N + 1)))
+      atTop (𝓝 (∫ g, Vmm (Ht A B f t₁ g) ∂(gaussPi (N + 1)) - ∫ g, Vmm (Ht A B f t₀ g) ∂(gaussPi (N + 1)))) :=
+    (hlhs_t t₁ ⟨ht₀.trans ht, ht₁⟩).sub (hlhs_t t₀ ⟨ht₀, ht.trans ht₁⟩)
+  -- RHS limit as `β → +∞` via dominated convergence on `[t₀, t₁]`
+  obtain ⟨⟨K, hK⟩, hpt⟩ := beta_avgPair_tendsto_and_bound P hP A B f ht₀ ht₁ ht hpd
+  have hrhs_int : Tendsto (fun β : ℝ => ∫ t in t₀..t₁, β * ∫ g, avgPair β 1 (Ht A B f t g) P ∂(gaussPi (N + 1)))
+      atTop (𝓝 (∫ t in t₀..t₁, crossingJ P A B f t)) := by
+    refine intervalIntegral.tendsto_integral_filter_of_dominated_convergence (fun _ => K) ?_ ?_
+      intervalIntegrable_const ?_
+    · filter_upwards [Filter.eventually_gt_atTop (0 : ℝ)] with β _
+      exact (continuous_const.mul (continuous_EavgPair A B f P)).aestronglyMeasurable
+    · filter_upwards [Filter.eventually_gt_atTop (0 : ℝ)] with β hβ
+      filter_upwards with t htI
+      rw [Set.uIoc_of_le ht] at htI
+      exact hK t ⟨htI.1.le, htI.2⟩ β hβ
+    · filter_upwards with t htI
+      rw [Set.uIoc_of_le ht] at htI
+      exact hpt t ⟨htI.1.le, htI.2⟩
+  have hrhs : Tendsto (fun β : ℝ => n / 2 * ∫ t in t₀..t₁, β * ∫ g, avgPair β 1 (Ht A B f t g) P ∂(gaussPi (N + 1)))
+      atTop (𝓝 (n / 2 * ∫ t in t₀..t₁, crossingJ P A B f t)) :=
+    hrhs_int.const_mul (n / 2)
+  exact tendsto_nhds_unique hlhs (hrhs.congr' ((Filter.eventually_gt_atTop (0 : ℝ)).mono fun β hβ => (hrsb β hβ).symm))
+
+/-- **`prop:crossing`**: under non-degeneracy, for each `t ∈ (0,1)` the limit
 `J(t) = lim_{h↓0} h⁻¹ E[Π(x₁*, x₂*) 1{G_t < h}]` exists, and
 `E V₁ − E V₀ = (n/2) ∫₀¹ J(t) dt` (improper at both ends). -/
 theorem prop_crossing [Nontrivial IR] {n p : ℝ} (hn : 0 < n) (hp : 0 < p) {QL QR : Matrix k k ℝ}
@@ -672,7 +2333,36 @@ theorem prop_crossing [Nontrivial IR] {n p : ℝ} (hn : 0 < n) (hp : 0 < p) {QL 
         Tendsto (tieRatio f (Pi2 n p QL QR Lc Rc) A B t) (𝓝[>] 0) (𝓝 (J t))) ∧
       Tendsto (fun q : ℝ × ℝ => n / 2 * ∫ t in q.1..q.2, J t) (𝓝[>] 0 ×ˢ 𝓝[<] 1)
         (𝓝 (∫ g, Vmm (A *ᵥ g + f) ∂γ - ∫ g, Vmm (B *ᵥ g + f) ∂γ)) := by
-  sorry
+  refine ⟨crossingJ (Pi2 n p QL QR Lc Rc) A B f, fun t ht =>
+    tendsto_tieRatio (Pi2 n p QL QR Lc Rc) A B f ht.1.le ht.2.le (hnd t ht), ?_⟩
+  have hD := shell_D hn.ne' hp.ne' h
+  have hP := Pi2_shared (n := n) (QL := QL) (Lc := Lc) hp.ne' hR
+  have h1 : ∀ g, Ht A B f 1 g = A *ᵥ g + f := fun g => by simp [Ht]
+  have h0 : ∀ g, Ht A B f 0 g = B *ᵥ g + f := fun g => by simp [Ht]
+  have hcont := continuous_EVmm (A := A) (B := B) f
+  have hlim1 : Tendsto (fun q : ℝ × ℝ => ∫ g, Vmm (Ht A B f q.2 g) ∂γ) (𝓝[>] 0 ×ˢ 𝓝[<] 1)
+      (𝓝 (∫ g, Vmm (A *ᵥ g + f) ∂γ)) := by
+    have hc1 : ContinuousWithinAt (fun t => ∫ g, Vmm (Ht A B f t g) ∂γ) (Set.Icc 0 1) 1 := hcont 1 ⟨zero_le_one, le_rfl⟩
+    have hlt : Tendsto (fun t => ∫ g, Vmm (Ht A B f t g) ∂γ) (𝓝[<] 1) (𝓝 (∫ g, Vmm (Ht A B f 1 g) ∂γ)) :=
+      hc1.tendsto.mono_left (le_inf nhdsWithin_le_nhds
+        (Filter.le_principal_iff.2 (Filter.Eventually.mono (Ioo_mem_nhdsLT zero_lt_one) fun _ hx => ⟨hx.1.le, hx.2.le⟩)))
+    simp_rw [h1] at hlt
+    exact hlt.comp tendsto_snd
+  have hlim0 : Tendsto (fun q : ℝ × ℝ => ∫ g, Vmm (Ht A B f q.1 g) ∂γ) (𝓝[>] 0 ×ˢ 𝓝[<] 1)
+      (𝓝 (∫ g, Vmm (B *ᵥ g + f) ∂γ)) := by
+    have hc0 : ContinuousWithinAt (fun t => ∫ g, Vmm (Ht A B f t g) ∂γ) (Set.Icc 0 1) 0 := hcont 0 ⟨le_rfl, zero_le_one⟩
+    have hgt : Tendsto (fun t => ∫ g, Vmm (Ht A B f t g) ∂γ) (𝓝[>] 0) (𝓝 (∫ g, Vmm (Ht A B f 0 g) ∂γ)) :=
+      hc0.tendsto.mono_left (le_inf nhdsWithin_le_nhds
+        (Filter.le_principal_iff.2 (Filter.Eventually.mono (Ioo_mem_nhdsGT zero_lt_one) fun _ hx => ⟨hx.1.le, hx.2.le⟩)))
+    simp_rw [h0] at hgt
+    exact hgt.comp tendsto_fst
+  refine (hlim1.sub hlim0).congr' ?_
+  have hev : ∀ᶠ q : ℝ × ℝ in 𝓝[>] 0 ×ˢ 𝓝[<] 1, q.1 ∈ Set.Ioo (0 : ℝ) (1 / 2) ∧ q.2 ∈ Set.Ioo (1 / 2 : ℝ) 1 :=
+    Filter.prod_mem_prod (Ioo_mem_nhdsGT (by norm_num)) (Ioo_mem_nhdsLT (by norm_num))
+  filter_upwards [hev] with q ⟨hq1, hq2⟩
+  exact crossing_on_Icc A B f h.indep n (n * frob QL QR) (Pi2 n p QL QR Lc Rc) hD hP
+    hq1.1.le hq2.2.le (by linarith [hq1.2, hq2.1])
+    fun t ht => hnd t ⟨lt_of_lt_of_le hq1.1 ht.1, lt_of_le_of_lt ht.2 hq2.2⟩
 
 /-- **`rem:crossing-size`, first bullet**: non-degeneracy at one `t` forces `|I_L||I_R| ≤ N + 1`, the number of
 Gaussian coordinates (`np + (n+p)k` in the concrete model). -/
@@ -787,7 +2477,20 @@ theorem jitter_value_le {C : Matrix (IL × IR) (Fin (N + 1)) ℝ} (hC : C * Cᵀ
     _ ≤ η * (1 * √(2 * log (2 * Fintype.card (IL × IR)))) := mul_le_mul_of_nonneg_left hmax hη
     _ = _ := by ring
 
-/-- **Stub. `rem:crossing-size`, the jittered identity**: with an independent jitter `ηCg` (`CCᵀ = I`,
+private lemma sum_fin_three_blocks {N : ℕ} (F : Fin (3 * N + 2 + 1) → ℝ) :
+    ∑ j : Fin (3 * N + 2 + 1), F j =
+      (∑ j : Fin (N + 1), F ⟨j.1, by omega⟩) +
+      (∑ j : Fin (N + 1), F ⟨j.1 + (N + 1), by omega⟩) +
+      (∑ j : Fin (N + 1), F ⟨j.1 + 2 * (N + 1), by omega⟩) := by
+  have heq : 3 * N + 2 + 1 = ((N + 1) + (N + 1)) + (N + 1) := by omega
+  let e : Fin (3 * N + 2 + 1) ≃ Fin (((N + 1) + (N + 1)) + (N + 1)) := finCongr heq
+  rw [← Equiv.sum_comp e.symm, Fin.sum_univ_add, Fin.sum_univ_add]
+  refine congrArg₂ (· + ·) (congrArg₂ (· + ·)
+    (Finset.sum_congr rfl fun j _ => congrArg F (Fin.ext (by simp [e])))
+    (Finset.sum_congr rfl fun j _ => congrArg F (Fin.ext (by simp [e]))))
+    (Finset.sum_congr rfl fun j _ => congrArg F (Fin.ext (by simp [e]; omega)))
+
+/-- **`rem:crossing-size`, the jittered identity**: with an independent jitter `ηCg` (`CCᵀ = I`,
 `ACᵀ = BCᵀ = 0`), not interpolated, the identity of `prop:crossing` holds for the jittered problem for all non-empty
 finite index sets (no non-degeneracy hypothesis), and
 `E V₁ − E V₀ = lim_{η↓0} (n/2) ∫₀¹ J_η(t) dt`. -/
@@ -802,7 +2505,253 @@ theorem prop_crossing_jitter [Nontrivial IR] {n p : ℝ} (hn : 0 < n) (hp : 0 < 
         (𝓝[>] 0) (𝓝 (J η t))) ∧
       Tendsto (fun η => n / 2 * ∫ t in (0 : ℝ)..1, J η t) (𝓝[>] 0)
         (𝓝 (∫ g, Vmm (A *ᵥ g + f) ∂γ - ∫ g, Vmm (B *ᵥ g + f) ∂γ)) := by
-  sorry
+  let Aη : ℝ → Matrix (IL × IR) (Fin (3 * N + 2 + 1)) ℝ := fun η x j =>
+    if h1 : j.1 < N + 1 then A x ⟨j.1, h1⟩
+    else if h2 : j.1 < 2 * (N + 1) then η * C x ⟨j.1 - (N + 1), by omega⟩
+    else 0
+  let Bη : ℝ → Matrix (IL × IR) (Fin (3 * N + 2 + 1)) ℝ := fun η x j =>
+    if h1 : j.1 < N + 1 then B x ⟨j.1, h1⟩
+    else if h2 : j.1 < 2 * (N + 1) then 0
+    else η * C x ⟨j.1 - 2 * (N + 1), by omega⟩
+  have hABη : ∀ η, Aη η * (Bη η)ᵀ = 0 := fun η => by
+    ext x y
+    simp only [Matrix.mul_apply, transpose_apply, Matrix.zero_apply]
+    rw [sum_fin_three_blocks]
+    have h1 : ∑ j : Fin (N + 1), Aη η x ⟨j.1, by omega⟩ * Bη η y ⟨j.1, by omega⟩ = (A * Bᵀ) x y := by
+      simp only [Aη, Bη, Matrix.mul_apply, transpose_apply]
+      exact Finset.sum_congr rfl fun j _ => by simp [j.2, Fin.eta]
+    have h2 : ∑ j : Fin (N + 1), Aη η x ⟨j.1 + (N + 1), by omega⟩ * Bη η y ⟨j.1 + (N + 1), by omega⟩ = 0 :=
+      Finset.sum_eq_zero fun j _ => by
+        simp only [Aη, Bη, show ¬ j.1 + (N + 1) < N + 1 by omega, dite_false,
+          show j.1 + (N + 1) < 2 * (N + 1) by omega, dite_true, mul_zero]
+    have h3 : ∑ j : Fin (N + 1), Aη η x ⟨j.1 + 2 * (N + 1), by omega⟩ * Bη η y ⟨j.1 + 2 * (N + 1), by omega⟩ = 0 :=
+      Finset.sum_eq_zero fun j _ => by
+        simp only [Aη, Bη, show ¬ j.1 + 2 * (N + 1) < N + 1 by omega, dite_false,
+          show ¬ j.1 + 2 * (N + 1) < 2 * (N + 1) by omega, zero_mul]
+    rw [h1, h2, h3, h.indep]; simp
+  have hAAη : ∀ η, Aη η * (Aη η)ᵀ = A * Aᵀ + (η ^ 2) • (1 : Matrix (IL × IR) (IL × IR) ℝ) := fun η => by
+    ext x y
+    simp only [Matrix.mul_apply, transpose_apply, Matrix.add_apply, Matrix.smul_apply, smul_eq_mul]
+    rw [sum_fin_three_blocks]
+    have h1 : ∑ j : Fin (N + 1), Aη η x ⟨j.1, by omega⟩ * Aη η y ⟨j.1, by omega⟩ = (A * Aᵀ) x y := by
+      simp only [Aη, Matrix.mul_apply, transpose_apply]
+      exact Finset.sum_congr rfl fun j _ => by simp [j.2, Fin.eta]
+    have h2 : ∑ j : Fin (N + 1), Aη η x ⟨j.1 + (N + 1), by omega⟩ * Aη η y ⟨j.1 + (N + 1), by omega⟩ =
+        η ^ 2 * (1 : Matrix (IL × IR) (IL × IR) ℝ) x y := by
+      rw [← hC, Matrix.mul_apply, Finset.mul_sum]
+      refine Finset.sum_congr rfl fun j _ => ?_
+      simp only [Aη, transpose_apply, show ¬ j.1 + (N + 1) < N + 1 by omega, dite_false,
+        show j.1 + (N + 1) < 2 * (N + 1) by omega, dite_true, Nat.add_sub_cancel, Fin.eta]
+      ring
+    have h3 : ∑ j : Fin (N + 1), Aη η x ⟨j.1 + 2 * (N + 1), by omega⟩ * Aη η y ⟨j.1 + 2 * (N + 1), by omega⟩ = 0 :=
+      Finset.sum_eq_zero fun j _ => by
+        simp only [Aη, show ¬ j.1 + 2 * (N + 1) < N + 1 by omega, dite_false,
+          show ¬ j.1 + 2 * (N + 1) < 2 * (N + 1) by omega, mul_zero]
+    rw [h1, h2, h3, add_zero]; rfl
+  have hBBη : ∀ η, Bη η * (Bη η)ᵀ = B * Bᵀ + (η ^ 2) • (1 : Matrix (IL × IR) (IL × IR) ℝ) := fun η => by
+    ext x y
+    simp only [Matrix.mul_apply, transpose_apply, Matrix.add_apply, Matrix.smul_apply, smul_eq_mul]
+    rw [sum_fin_three_blocks]
+    have h1 : ∑ j : Fin (N + 1), Bη η x ⟨j.1, by omega⟩ * Bη η y ⟨j.1, by omega⟩ = (B * Bᵀ) x y := by
+      simp only [Bη, Matrix.mul_apply, transpose_apply]
+      exact Finset.sum_congr rfl fun j _ => by simp [j.2, Fin.eta]
+    have h2 : ∑ j : Fin (N + 1), Bη η x ⟨j.1 + (N + 1), by omega⟩ * Bη η y ⟨j.1 + (N + 1), by omega⟩ = 0 :=
+      Finset.sum_eq_zero fun j _ => by
+        simp only [Bη, show ¬ j.1 + (N + 1) < N + 1 by omega, dite_false,
+          show j.1 + (N + 1) < 2 * (N + 1) by omega, dite_true, mul_zero]
+    have h3 : ∑ j : Fin (N + 1), Bη η x ⟨j.1 + 2 * (N + 1), by omega⟩ * Bη η y ⟨j.1 + 2 * (N + 1), by omega⟩ =
+        η ^ 2 * (1 : Matrix (IL × IR) (IL × IR) ℝ) x y := by
+      rw [← hC, Matrix.mul_apply, Finset.mul_sum]
+      refine Finset.sum_congr rfl fun j _ => ?_
+      simp only [Bη, transpose_apply, show ¬ j.1 + 2 * (N + 1) < N + 1 by omega, dite_false,
+        show ¬ j.1 + 2 * (N + 1) < 2 * (N + 1) by omega, Nat.add_sub_cancel, Fin.eta]
+      ring
+    rw [h1, h2, h3, add_zero]; rfl
+  have hcov_eq : ∀ η, ∀ t ∈ Set.Icc (0 : ℝ) 1,
+      (√t • Aη η + √(1 - t) • Bη η) * (√t • Aη η + √(1 - t) • Bη η)ᵀ =
+      (√t • A + √(1 - t) • B + η • C) * (√t • A + √(1 - t) • B + η • C)ᵀ := fun η t ht => by
+    have hBA : B * Aᵀ = 0 := by rw [← transpose_transpose (B * Aᵀ), transpose_mul, transpose_transpose, h.indep, transpose_zero]
+    have hBAη : Bη η * (Aη η)ᵀ = 0 := by rw [← transpose_transpose (Bη η * (Aη η)ᵀ), transpose_mul, transpose_transpose, hABη η, transpose_zero]
+    have hCA : C * Aᵀ = 0 := by rw [← transpose_transpose (C * Aᵀ), transpose_mul, transpose_transpose, hAC, transpose_zero]
+    have hCB : C * Bᵀ = 0 := by rw [← transpose_transpose (C * Bᵀ), transpose_mul, transpose_transpose, hBC, transpose_zero]
+    have h1 : (√t • Aη η + √(1 - t) • Bη η) * (√t • Aη η + √(1 - t) • Bη η)ᵀ =
+        t • (A * Aᵀ) + (1 - t) • (B * Bᵀ) + (η ^ 2) • 1 := by
+      simp only [transpose_add, transpose_smul, Matrix.add_mul, Matrix.mul_add, Matrix.smul_mul, Matrix.mul_smul,
+        hABη η, hBAη, smul_zero, add_zero, zero_add, smul_smul, Real.mul_self_sqrt ht.1,
+        Real.mul_self_sqrt (by linarith [ht.2] : 0 ≤ 1 - t), hAAη η, hBBη η, smul_add]
+      ext x y; simp only [Matrix.add_apply, Matrix.smul_apply, smul_eq_mul]
+      rw [← mul_assoc (√t) (√t), Real.mul_self_sqrt ht.1,
+        ← mul_assoc (√(1 - t)) (√(1 - t)), Real.mul_self_sqrt (by linarith [ht.2])]
+      ring
+    have h2 : (√t • A + √(1 - t) • B + η • C) * (√t • A + √(1 - t) • B + η • C)ᵀ =
+        t • (A * Aᵀ) + (1 - t) • (B * Bᵀ) + (η ^ 2) • 1 := by
+      simp only [transpose_add, transpose_smul, Matrix.add_mul, Matrix.mul_add, Matrix.smul_mul, Matrix.mul_smul,
+        h.indep, hBA, hAC, hCA, hBC, hCB, hC, smul_zero, add_zero, zero_add, smul_smul, Real.mul_self_sqrt ht.1,
+        Real.mul_self_sqrt (by linarith [ht.2] : 0 ≤ 1 - t), sq]
+    rw [h1, h2]
+  have hpdη : ∀ η > 0, ∀ t ∈ Set.Icc (0 : ℝ) 1,
+      ((√t • Aη η + √(1 - t) • Bη η) * (√t • Aη η + √(1 - t) • Bη η)ᵀ).PosDef := fun η hη t ht => by
+    have hBAη : Bη η * (Aη η)ᵀ = 0 := by rw [← transpose_transpose (Bη η * (Aη η)ᵀ), transpose_mul, transpose_transpose, hABη η, transpose_zero]
+    have heq : (√t • Aη η + √(1 - t) • Bη η) * (√t • Aη η + √(1 - t) • Bη η)ᵀ =
+        (√t • A + √(1 - t) • B) * (√t • A + √(1 - t) • B)ᵀ + (η ^ 2) • 1 := by
+      rw [hcov_eq η t ht]
+      have hCA : C * Aᵀ = 0 := by rw [← transpose_transpose (C * Aᵀ), transpose_mul, transpose_transpose, hAC, transpose_zero]
+      have hCB : C * Bᵀ = 0 := by rw [← transpose_transpose (C * Bᵀ), transpose_mul, transpose_transpose, hBC, transpose_zero]
+      simp only [transpose_add, transpose_smul, Matrix.add_mul, Matrix.mul_add, Matrix.smul_mul, Matrix.mul_smul,
+        hAC, hCA, hBC, hCB, hC, smul_zero, add_zero, zero_add, smul_smul, sq]
+    rw [heq]
+    have hpsd1 : ((√t • A + √(1 - t) • B) * (√t • A + √(1 - t) • B)ᵀ).PosSemidef := by
+      simpa [conjTranspose_eq_transpose_of_trivial] using posSemidef_self_mul_conjTranspose (√t • A + √(1 - t) • B)
+    have hpd2 : ((η ^ 2) • (1 : Matrix (IL × IR) (IL × IR) ℝ)).PosDef :=
+      (PosDef.one (n := IL × IR) (R := ℝ)).smul (sq_pos_of_pos hη)
+    rw [posDef_iff_dotProduct_mulVec]
+    refine ⟨hpsd1.isHermitian.add hpd2.isHermitian, fun w hw => ?_⟩
+    rw [add_mulVec, dotProduct_add]
+    have h1 := hpsd1.dotProduct_mulVec_nonneg w
+    have h2 := (posDef_iff_dotProduct_mulVec.1 hpd2).2 hw
+    linarith
+  -- Same law for `Ht (Aη η) (Bη η) f t` and `Ht A B f t + η • (C *ᵥ ·)`
+  have hlaw : ∀ η > 0, ∀ t ∈ Set.Icc (0 : ℝ) 1,
+      (gaussPi (3 * N + 2 + 1)).map (fun g => Ht (Aη η) (Bη η) f t g) =
+      Measure.map (fun g => Ht A B f t g + η • (C *ᵥ g)) γ := fun η hη t ht => by
+    have h1 : (fun g => Ht (Aη η) (Bη η) f t g) = fun g => (√t • Aη η + √(1 - t) • Bη η) *ᵥ g + f := by
+      ext g x; simp [Ht, add_mulVec, smul_mulVec]
+    have h2 : (fun g => Ht A B f t g + η • (C *ᵥ g)) = fun g => (√t • A + √(1 - t) • B + η • C) *ᵥ g + f := by
+      ext g x; simp [Ht, add_mulVec, smul_mulVec]; ring
+    rw [h1, h2, map_affine_gaussPi_eq_withDensity _ f (hpdη η hη t ht),
+      map_affine_gaussPi_eq_withDensity _ f (hcov_eq η t ht ▸ hpdη η hη t ht), hcov_eq η t ht]
+  let P := Pi2 n p QL QR Lc Rc
+  refine ⟨fun η t => crossingJ P (Aη η) (Bη η) f t, ?_, ?_⟩
+  · -- First display: tie ratio limit for each `η > 0`, `t ∈ (0, 1)`
+    intro η hη t ht
+    have htI : t ∈ Set.Icc (0 : ℝ) 1 := ⟨ht.1.le, ht.2.le⟩
+    have heq : ∀ h' > 0,
+        h'⁻¹ * ∫ g, P (xstar1 (Ht A B f t g + η • (C *ᵥ g))) (xstar2 (Ht A B f t g + η • (C *ᵥ g))) *
+          (Set.Iio h').indicator (fun _ => (1 : ℝ)) (spacing (Ht A B f t g + η • (C *ᵥ g))) ∂γ =
+        tieRatio f P (Aη η) (Bη η) t h' := fun h' hh' => by
+      unfold tieRatio
+      congr 1
+      let Fh : (IL × IR → ℝ) → ℝ := fun H => P (xstar1 H) (xstar2 H) * (Set.Iio h').indicator (fun _ => (1 : ℝ)) (spacing H)
+      have hmeas : AEStronglyMeasurable Fh (volume.withDensity (fun H => ENNReal.ofReal
+          (gaussDens ((√t • Aη η + √(1 - t) • Bη η) * (√t • Aη η + √(1 - t) • Bη η)ᵀ) f H))) := by
+        have hae : Fh =ᵐ[volume.withDensity (fun H => ENNReal.ofReal
+            (gaussDens ((√t • Aη η + √(1 - t) • Bη η) * (√t • Aη η + √(1 - t) • Bη η)ᵀ) f H))]
+            fun H => ∑ x₁ : IL × IR, ∑ x₂ : IL × IR,
+              if x₁.2 ≠ x₂.2 then P x₁ x₂ * (openTie x₁ x₂ h').indicator (fun _ => (1 : ℝ)) H else 0 := by
+          have hnull := withDensity_absolutelyContinuous volume
+            (fun H => ENNReal.ofReal (gaussDens ((√t • Aη η + √(1 - t) • Bη η) * (√t • Aη η + √(1 - t) • Bη η)ᵀ) f H))
+            (volume_tieHyperplanes_zero (α := IL × IR))
+          filter_upwards [compl_mem_ae_iff.2 hnull] with H hH
+          have hnotie : ∀ a b : IL × IR, a ≠ b → H a ≠ H b := fun a b hab heq => hH ⟨a, b, hab, heq⟩
+          have hRne12 : (xstar1 H).2 ≠ (xstar2 H).2 := (R2star_ne H).symm
+          rw [Finset.sum_eq_single (xstar1 H) (fun x₁ _ hx₁ => Finset.sum_eq_zero fun x₂ _ => by
+                split_ifs with hR
+                · rw [Set.indicator_of_notMem (fun hm => hx₁ ((openTie_iff_of_notie hnotie hR).1 hm).1.symm), mul_zero]
+                · rfl) (by simp)]
+          rw [Finset.sum_eq_single (xstar2 H) (fun x₂ _ hx₂ => by
+                split_ifs with hR
+                · rw [Set.indicator_of_notMem (fun hm => hx₂ ((openTie_iff_of_notie hnotie hR).1 hm).2.1.symm), mul_zero]
+                · rfl) (by simp)]
+          rw [if_pos hRne12]
+          dsimp only [Fh]
+          by_cases hsp : spacing H < h'
+          · rw [Set.indicator_of_mem hsp, Set.indicator_of_mem ((openTie_iff_of_notie hnotie hRne12).2 ⟨rfl, rfl, hsp⟩)]
+          · rw [Set.indicator_of_notMem hsp, Set.indicator_of_notMem (fun hm => hsp ((openTie_iff_of_notie hnotie hRne12).1 hm).2.2)]
+        refine (Finset.measurable_sum _ fun x₁ _ => Finset.measurable_sum _ fun x₂ _ => ?_).aestronglyMeasurable.congr hae.symm
+        by_cases hR : x₁.2 ≠ x₂.2
+        · simp only [if_pos hR]; exact measurable_const.mul (measurable_const.indicator (isOpen_openTie x₁ x₂ h').measurableSet)
+        · simp only [if_neg hR]; exact measurable_const
+      have h1 : ∀ g, Ht (Aη η) (Bη η) f t g = (√t • Aη η + √(1 - t) • Bη η) *ᵥ g + f := fun g => by
+        ext x; simp [Ht, add_mulVec, smul_mulVec]
+      have h2 : ∀ g, Ht A B f t g + η • (C *ᵥ g) = (√t • A + √(1 - t) • B + η • C) *ᵥ g + f := fun g => by
+        ext x; simp [Ht, add_mulVec, smul_mulVec]; ring
+      change ∫ g, Fh (Ht A B f t g + η • (C *ᵥ g)) ∂γ = ∫ g, Fh (Ht (Aη η) (Bη η) f t g) ∂(gaussPi (3 * N + 2 + 1))
+      simp_rw [h1, h2]
+      rw [integral_affine_gaussPi _ f (hpdη η hη t htI) hmeas,
+        integral_affine_gaussPi _ f (hcov_eq η t htI ▸ hpdη η hη t htI) (hcov_eq η t htI ▸ hmeas), hcov_eq η t htI]
+    exact (tendsto_tieRatio P (Aη η) (Bη η) f ht.1.le ht.2.le (hpdη η hη t htI)).congr'
+      (Filter.Eventually.mono self_mem_nhdsWithin fun h' hh' => (heq h' hh').symm)
+  · -- Second display: `η ↓ 0` limit via `crossing_on_Icc` on `[0, 1]` + `jitter_value_le`
+    have hD := shell_D hn.ne' hp.ne' h
+    have hP := Pi2_shared (n := n) (QL := QL) (Lc := Lc) hp.ne' hR
+    have hDη : ∀ η x y, (Aη η * (Aη η)ᵀ - Bη η * (Bη η)ᵀ) x y = n * P x y - n * frob QL QR := fun η x y => by
+      have : Aη η * (Aη η)ᵀ - Bη η * (Bη η)ᵀ = A * Aᵀ - B * Bᵀ := by rw [hAAη η, hBBη η]; abel
+      rw [this]; exact hD x y
+    have hdiff : ∀ᶠ η : ℝ in 𝓝[>] 0,
+        |(n / 2 * ∫ t in (0 : ℝ)..1, crossingJ P (Aη η) (Bη η) f t) -
+          (∫ g, Vmm (A *ᵥ g + f) ∂γ - ∫ g, Vmm (B *ᵥ g + f) ∂γ)| ≤
+        2 * η * √(2 * Real.log (2 * Fintype.card (IL × IR))) := by
+      filter_upwards [self_mem_nhdsWithin] with η hη
+      have hcr := crossing_on_Icc (Aη η) (Bη η) f (hABη η) n (n * frob QL QR) P (hDη η) hP
+        le_rfl le_rfl zero_le_one (hpdη η hη)
+      rw [← hcr]
+      have hV1 : ∫ g, Vmm (Ht (Aη η) (Bη η) f 1 g) ∂(gaussPi (3 * N + 2 + 1)) =
+          ∫ g, Vmm (A *ᵥ g + f + η • (C *ᵥ g)) ∂γ := by
+        have hc1 : Continuous (fun g => Ht (Aη η) (Bη η) f 1 g) := by
+          have : (fun g => Ht (Aη η) (Bη η) f 1 g) = fun g => (Aη η) *ᵥ g + f := by ext g x; simp [Ht]
+          rw [this]; exact (contMV (Aη η)).add continuous_const
+        have hc2 : Continuous (fun g => Ht A B f 1 g + η • (C *ᵥ g)) := by
+          have : (fun g => Ht A B f 1 g + η • (C *ᵥ g)) = fun g => (A + η • C) *ᵥ g + f := by
+            ext g x; simp [Ht, add_mulVec, smul_mulVec]; ring
+          rw [this]; exact (contMV (A + η • C)).add continuous_const
+        have h1 : ∫ g, Vmm (Ht (Aη η) (Bη η) f 1 g) ∂(gaussPi (3 * N + 2 + 1)) =
+            ∫ H, Vmm H ∂((gaussPi (3 * N + 2 + 1)).map (fun g => Ht (Aη η) (Bη η) f 1 g)) :=
+          (MeasureTheory.integral_map hc1.aemeasurable continuous_Vmm.aestronglyMeasurable).symm
+        have h2 : ∫ g, Vmm (Ht A B f 1 g + η • (C *ᵥ g)) ∂γ =
+            ∫ H, Vmm H ∂(Measure.map (fun g => Ht A B f 1 g + η • (C *ᵥ g)) γ) :=
+          (MeasureTheory.integral_map hc2.aemeasurable continuous_Vmm.aestronglyMeasurable).symm
+        rw [h1, hlaw η hη 1 ⟨zero_le_one, le_rfl⟩, ← h2]
+        congr 1; ext g; simp [Ht]
+      have hV0 : ∫ g, Vmm (Ht (Aη η) (Bη η) f 0 g) ∂(gaussPi (3 * N + 2 + 1)) =
+          ∫ g, Vmm (B *ᵥ g + f + η • (C *ᵥ g)) ∂γ := by
+        have hc1 : Continuous (fun g => Ht (Aη η) (Bη η) f 0 g) := by
+          have : (fun g => Ht (Aη η) (Bη η) f 0 g) = fun g => (Bη η) *ᵥ g + f := by ext g x; simp [Ht]
+          rw [this]; exact (contMV (Bη η)).add continuous_const
+        have hc2 : Continuous (fun g => Ht A B f 0 g + η • (C *ᵥ g)) := by
+          have : (fun g => Ht A B f 0 g + η • (C *ᵥ g)) = fun g => (B + η • C) *ᵥ g + f := by
+            ext g x; simp [Ht, add_mulVec, smul_mulVec]; ring
+          rw [this]; exact (contMV (B + η • C)).add continuous_const
+        have h1 : ∫ g, Vmm (Ht (Aη η) (Bη η) f 0 g) ∂(gaussPi (3 * N + 2 + 1)) =
+            ∫ H, Vmm H ∂((gaussPi (3 * N + 2 + 1)).map (fun g => Ht (Aη η) (Bη η) f 0 g)) :=
+          (MeasureTheory.integral_map hc1.aemeasurable continuous_Vmm.aestronglyMeasurable).symm
+        have h2 : ∫ g, Vmm (Ht A B f 0 g + η • (C *ᵥ g)) ∂γ =
+            ∫ H, Vmm H ∂(Measure.map (fun g => Ht A B f 0 g + η • (C *ᵥ g)) γ) :=
+          (MeasureTheory.integral_map hc2.aemeasurable continuous_Vmm.aestronglyMeasurable).symm
+        rw [h1, hlaw η hη 0 ⟨le_rfl, zero_le_one⟩, ← h2]
+        congr 1; ext g; simp [Ht]
+      rw [hV1, hV0]
+      have hj1 := jitter_value_le hC hη.le (fun g => A *ᵥ g + f)
+      have hj0 := jitter_value_le hC hη.le (fun g => B *ᵥ g + f)
+      have hi1 : Integrable (fun g => Vmm (A *ᵥ g + f + η • (C *ᵥ g))) γ := by
+        have heq : ∀ g, A *ᵥ g + f + η • (C *ᵥ g) = (A + η • C) *ᵥ g + f := fun g => by
+          ext x; simp [add_mulVec, smul_mulVec]; ring
+        simp_rw [heq]; exact integrable_Vmm (f := f) one_pos one_pos (A + η • C)
+      have hi1' : Integrable (fun g => Vmm (A *ᵥ g + f)) γ := integrable_Vmm (f := f) one_pos one_pos A
+      have hi0 : Integrable (fun g => Vmm (B *ᵥ g + f + η • (C *ᵥ g))) γ := by
+        have heq : ∀ g, B *ᵥ g + f + η • (C *ᵥ g) = (B + η • C) *ᵥ g + f := fun g => by
+          ext x; simp [add_mulVec, smul_mulVec]; ring
+        simp_rw [heq]; exact integrable_Vmm (f := f) one_pos one_pos (B + η • C)
+      have hi0' : Integrable (fun g => Vmm (B *ᵥ g + f)) γ := integrable_Vmm (f := f) one_pos one_pos B
+      have hd1 : |∫ g, Vmm (A *ᵥ g + f + η • (C *ᵥ g)) ∂γ - ∫ g, Vmm (A *ᵥ g + f) ∂γ| ≤
+          η * √(2 * Real.log (2 * Fintype.card (IL × IR))) := by
+        rw [← MeasureTheory.integral_sub hi1 hi1']
+        exact abs_integral_le_integral_abs.trans hj1
+      have hd0 : |∫ g, Vmm (B *ᵥ g + f + η • (C *ᵥ g)) ∂γ - ∫ g, Vmm (B *ᵥ g + f) ∂γ| ≤
+          η * √(2 * Real.log (2 * Fintype.card (IL × IR))) := by
+        rw [← MeasureTheory.integral_sub hi0 hi0']
+        exact abs_integral_le_integral_abs.trans hj0
+      have hsplit : (∫ g, Vmm (A *ᵥ g + f + η • (C *ᵥ g)) ∂γ - ∫ g, Vmm (B *ᵥ g + f + η • (C *ᵥ g)) ∂γ) -
+          (∫ g, Vmm (A *ᵥ g + f) ∂γ - ∫ g, Vmm (B *ᵥ g + f) ∂γ) =
+          (∫ g, Vmm (A *ᵥ g + f + η • (C *ᵥ g)) ∂γ - ∫ g, Vmm (A *ᵥ g + f) ∂γ) -
+          (∫ g, Vmm (B *ᵥ g + f + η • (C *ᵥ g)) ∂γ - ∫ g, Vmm (B *ᵥ g + f) ∂γ) := by ring
+      rw [hsplit]
+      linarith [abs_sub (∫ g, Vmm (A *ᵥ g + f + η • (C *ᵥ g)) ∂γ - ∫ g, Vmm (A *ᵥ g + f) ∂γ)
+        (∫ g, Vmm (B *ᵥ g + f + η • (C *ᵥ g)) ∂γ - ∫ g, Vmm (B *ᵥ g + f) ∂γ)]
+    have hlim0 : Tendsto (fun η : ℝ => 2 * η * √(2 * Real.log (2 * Fintype.card (IL × IR)))) (𝓝[>] 0) (𝓝 0) := by
+      have hc : Continuous (fun η : ℝ => 2 * η * √(2 * Real.log (2 * Fintype.card (IL × IR)))) := by fun_prop
+      simpa using (hc.tendsto 0).mono_left nhdsWithin_le_nhds
+    simp_rw [← Real.norm_eq_abs] at hdiff
+    exact tendsto_iff_norm_sub_tendsto_zero.2 (squeeze_zero' (Filter.Eventually.of_forall fun _ => norm_nonneg _) hdiff hlim0)
 
 /-- The tie ratio is bounded by `P̄ h⁻¹ P(G < h)` (no measurability of the event is needed). -/
 lemma abs_tieRatio_le [Nontrivial IR] {P : IL × IR → IL × IR → ℝ} {Pbar : ℝ} (hP : ∀ x y, |P x y| ≤ Pbar)

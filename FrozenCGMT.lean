@@ -318,4 +318,6 @@ import FrozenCGMT.Static.Counter
 import FrozenCGMT.Static.Panchenko
 import FrozenCGMT.Static.GGPert
 import FrozenCGMT.Static.MGordon
+import FrozenCGMT.Static.MGordonQuant
+import FrozenCGMT.Static.MaureyPisier
 import FrozenCGMT.Static.OffShell

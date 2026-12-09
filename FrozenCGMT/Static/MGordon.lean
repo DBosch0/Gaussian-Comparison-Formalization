@@ -2,9 +2,9 @@
 Paper II, `thm:mgordon` (the asymptotic matrix Gordon inequality on Gram shells), the steps of its proof, and
 `rem:rsb-mult` (c) (the scalar case on compact subsets of the shells).
 
-**Status: partly proved.** Proved: Steps 1–4 (`fluct_le_lipschitz`, `mgordon_step4`), `thm_rsb_k1_compact`, and
-`thm_mgordon` from the stub `mgordon_quant`. Stub (`sorry`): `mgordon_quant`. See the README, section
-"Paper II".
+**Status: proved** (with `fact:sync` as a hypothesis). This file has Steps 1–4 (`fluct_le_lipschitz`,
+`mgordon_step4`) and `thm_rsb_k1_compact`. Step 5 (`mgordon_quant`, `thm_mgordon`) is in `Static/MGordonQuant`.
+See the README, section "Paper II".
 
 The setting is the concrete model of `Static/Model`. A sequence of problems is indexed by `j : ℕ`, with sizes
 `n j`, `p j → ∞`, `n/p → α`, index sets `SL j`, `SR j` (compact, non-empty, on the shells), and landscapes `f j` with
@@ -20,7 +20,7 @@ Proof steps (`sec:mgordon-proof`):
   (Gaussian concentration in the `L¹` form).
 * Step 4 (symmetrization): `mgordon_step4`, from `thm_panchenko` and `gg_extend` by compactness.
 * Step 5 (conclusion): `mgordon_quant` (the quantitative final display, used again in `thm:offshell`) and
-  `thm_mgordon`.
+  `thm_mgordon`, in `Static/MGordonQuant`.
 -/
 import FrozenCGMT.Static.Model
 import FrozenCGMT.Static.Panchenko
@@ -2491,64 +2491,6 @@ theorem mgordon_step4 (hsync : SyncFact) {k : ℕ} {QR : Matrix (Fin k) (Fin k) 
     subst hs'
     rfl
   simpa only [← hdef_eq] using hdef_zero
-
-/-! ### Step 5: conclusion -/
-
-/-- **Stub. `thm:mgordon`, the quantitative final display**: there is `C` (depending on `k`, `α`, `Q`) such that, for
-any non-decreasing non-negative `ϖ` (no limit at `0` needed), every `β ≥ 1` and `δ ∈ (0,1)`,
-`liminf_n (E V₁ − E V₀)/n ≥ −k log(C/δ)(1/β + 1/(αβ)) − 2(Cδ + ϖ(δ))`. -/
-theorem mgordon_quant (hsync : SyncFact) {k : ℕ} {α : ℝ} {QL QR Ah Bh : Matrix (Fin k) (Fin k) ℝ}
-    {n p : ℕ → ℕ} {SL : ∀ j, Set (Mat (n j) k)} {SR : ∀ j, Set (Mat (p j) k)}
-    (hS : ShellSeq k α QL QR Ah Bh n p SL SR) :
-    ∃ C > 0, ∀ (ϖ : ℝ → ℝ), Monotone ϖ → (∀ x, 0 ≤ ϖ x) →
-      ∀ f : ∀ j, Mat (n j) k → Mat (p j) k → ℝ, (∀ j, ModCont ϖ (SL j) (SR j) (f j)) →
-      ∀ β ≥ (1 : ℝ), ∀ δ ∈ Set.Ioo (0 : ℝ) 1, ∀ ε > 0, ∀ᶠ j in atTop,
-        -(k * log (C / δ) * (1 / β + 1 / (α * β)) + 2 * (C * δ + ϖ δ)) - ε ≤
-          (EVc Ah Bh (SL j) (SR j) (f j) 1 - EVc Ah Bh (SL j) (SR j) (f j) 0) / n j := by
-  sorry
-
-/-- **`thm:mgordon`** (with `fact:sync` as the hypothesis `hsync`, from the stub `mgordon_quant`):
-`liminf_n (E V₁ − E V₀)/n ≥ 0`, for every `k`, every compact non-empty index sets on the Gram shells and every
-deterministic `f` with `|f(x) − f(x')| ≤ n ϖ(d(x,x'))`. -/
-theorem thm_mgordon (hsync : SyncFact) {k : ℕ} {α : ℝ} {QL QR Ah Bh : Matrix (Fin k) (Fin k) ℝ}
-    {n p : ℕ → ℕ} {SL : ∀ j, Set (Mat (n j) k)} {SR : ∀ j, Set (Mat (p j) k)}
-    (hS : ShellSeq k α QL QR Ah Bh n p SL SR) {ϖ : ℝ → ℝ} (hϖ : Modulus ϖ)
-    {f : ∀ j, Mat (n j) k → Mat (p j) k → ℝ} (hf : ∀ j, ModCont ϖ (SL j) (SR j) (f j)) :
-    ∀ ε > 0, ∀ᶠ j in atTop,
-      -ε ≤ (EVc Ah Bh (SL j) (SR j) (f j) 1 - EVc Ah Bh (SL j) (SR j) (f j) 0) / n j := by
-  obtain ⟨C, hC, hq⟩ := mgordon_quant hsync hS
-  intro ε hε
-  have hα := hS.hα
-  -- `δ` with `2(Cδ + ϖ(δ)) < ε/3`
-  have hlim : Tendsto (fun δ => C * δ + ϖ δ) (𝓝[>] 0) (𝓝 0) := by
-    have h1 : Tendsto (fun δ : ℝ => C * δ) (𝓝[>] 0) (𝓝 0) := by
-      have h0 : Tendsto (fun δ : ℝ => C * δ) (𝓝 0) (𝓝 (C * 0)) :=
-        ((continuous_const.mul continuous_id).tendsto (0 : ℝ))
-      rw [mul_zero] at h0
-      exact h0.mono_left nhdsWithin_le_nhds
-    simpa using h1.add hϖ.tendsto
-  have hev : ∀ᶠ δ in 𝓝[>] (0 : ℝ), C * δ + ϖ δ < ε / 6 ∧ δ ∈ Set.Ioo (0 : ℝ) 1 :=
-    (hlim.eventually (gt_mem_nhds (by positivity))).and (Ioo_mem_nhdsGT zero_lt_one)
-  obtain ⟨δ, hδ1, hδ⟩ := hev.exists
-  -- `β` with `k log(C/δ)(1/β + 1/(αβ)) < ε/3`
-  set K := |(k : ℝ) * log (C / δ)| * (1 + 1 / α)
-  have hK : 0 ≤ K := by positivity
-  set β := max 1 (3 * K / ε + 1)
-  have hβ1 : 1 ≤ β := le_max_left _ _
-  have hβ0 : 0 < β := by linarith
-  have hβK : 3 * K / ε < β := lt_of_lt_of_le (by linarith) (le_max_right _ _)
-  have hterm : k * log (C / δ) * (1 / β + 1 / (α * β)) < ε / 3 := by
-    have e : (k : ℝ) * log (C / δ) * (1 / β + 1 / (α * β)) = (k * log (C / δ)) * (1 + 1 / α) / β := by
-      field_simp
-    rw [e]
-    have h1 : (k : ℝ) * log (C / δ) * (1 + 1 / α) ≤ K :=
-      mul_le_mul_of_nonneg_right (le_abs_self _) (by positivity)
-    rw [div_lt_iff₀ hβ0]
-    have : K < ε / 3 * β := by
-      rw [div_lt_iff₀ hε] at hβK; linarith
-    linarith
-  filter_upwards [hq ϖ hϖ.mono hϖ.nonneg f hf β hβ1 δ hδ (ε / 3) (by positivity)] with j hj
-  linarith
 
 /-! ### `rem:rsb-mult` (c): the scalar case on compact sets -/
 

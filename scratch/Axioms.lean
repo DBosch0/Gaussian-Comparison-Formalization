@@ -2268,6 +2268,63 @@ section
 #print axioms abs_tieRatio_le
 -- Static/Counter
 #print axioms max_cos_pert
+#print axioms map_lin_gaussV
+#print axioms integral_exp_lin_gaussV
+#print axioms iInf_iSup_le_add
+#print axioms abs_iInf_iSup_sub_le
+#print axioms iInf_iSup_add_const
+#print axioms lip_iInf_iSup
+#print axioms rot_eq_cos_sin
+#print axioms rot_mul_rot_T
+#print axioms orbM_mulVec
+#print axioms frob_mul_gram
+#print axioms frob_mul_gram2
+#print axioms orbM_gram
+#print axioms Zc_orbit
+#print axioms PsiC_orbit
+#print axioms field_orbit
+#print axioms mmSet_range
+#print axioms Worb_props
+#print axioms integrable_Worb
+#print axioms EVc_orbit
+#print axioms EVc_orbit_gauss6
+#print axioms orbit_reduction
+#print axioms embN_injective
+#print axioms appendCols_mul_T
+#print axioms lf_appendCols
+#print axioms onShell_left
+#print axioms Hc_append
+#print axioms Yextra_props
+#print axioms prop_counter_k
+#print axioms hasDerivAt_zc_comp
+#print axioms abs_zc_le
+#print axioms qin_bounds
+#print axioms inner_step
+#print axioms inner_shift
+#print axioms rtw_bounds
+#print axioms Qf_bounds
+#print axioms abs_ciInf_sub_le
+#print axioms iInf_sub_eq
+#print axioms value_expansion
+#print axioms abs_iInf_iSup_le'
+#print axioms Vorb_sub_Lprox
+#print axioms integrable_onePlusK_pow
+#print axioms lin6_props
+#print axioms continuous_Vorb
+#print axioms prop_counter
+#print axioms prop_counter_gap
+-- Static/MaureyPisier, Static/OffShell (Step 4)
+#print axioms ofReal_exp_integral_le
+#print axioms lintegral_exp_dual
+#print axioms lintegral_exp_dirD_le
+#print axioms exp_sub_le_avg
+#print axioms lintegral_exp_sub_le
+#print axioms lintegral_exp_centred_le
+#print axioms integrable_isLip
+#print axioms lintegral_exp_lip_le
+#print axioms lintegral_exp_lip_pi
+#print axioms expect_min_ge_three
+#print axioms expect_min_ge
 -- Static/Panchenko
 #print axioms gg_extend
 -- Static/GGPert
@@ -2297,8 +2354,29 @@ section
 #print axioms integrable_exp_linform
 #print axioms mgordon_step4
 #print axioms thm_rsb_k1_compact
+-- Static/MGordonQuant
+#print axioms exists_pert
+#print axioms fluct_Fpert
+#print axioms Yu_lip
+#print axioms infinitePi_map_fin
+#print axioms chain_u
+#print axioms chain_avg
+#print axioms gg_fixed
+#print axioms gg_avg
+#print axioms gg_slot
+#print axioms integrable_mmSet_shell
+#print axioms EVc_net_le
+#print axioms EVc_net_eq
+#print axioms quant_j
+#print axioms mgordon_quant
+#print axioms thm_mgordon
 #print axioms fluct_le_euclid_lip
 #print axioms fluct_le_lipschitz
 -- Static/OffShell
 #print axioms frob_mul_cols
+#print axioms thm_offshell
+-- Static/Crossing (proved)
+#print axioms prop_crossing
+#print axioms prop_crossing_jitter
+#print axioms cor_spacing
 end
