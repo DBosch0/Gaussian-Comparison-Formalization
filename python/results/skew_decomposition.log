@@ -1,0 +1,6 @@
+k=2 trial 0: direct -0.0076532079   formula -0.0076532079   (cov part -9.573e-03, second-order part 1.920e-03)
+k=2 trial 1: direct 0.0006911627   formula 0.0006911627   (cov part 1.810e-03, second-order part -1.118e-03)
+k=2 trial 2: direct 0.0017491224   formula 0.0017491224   (cov part 3.971e-04, second-order part 1.352e-03)
+k=3 trial 0: direct -0.0065448693   formula -0.0065448693   (cov part -5.347e-03, second-order part -1.198e-03)
+k=3 trial 1: direct -0.0012034188   formula -0.0012034188   (cov part -3.488e-03, second-order part 2.285e-03)
+k=3 trial 2: direct -0.0047996099   formula -0.0047996099   (cov part -2.618e-03, second-order part -2.181e-03)

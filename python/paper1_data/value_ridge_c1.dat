@@ -1,0 +1,5 @@
+# ridge, c_reg=1. Source: results/ridge_frozen_path.log (guerra2.py)
+p val err cstar
+40 0.11103 0.00510 0.10283
+80 0.11695 0.00537 0.10283
+160 0.10413 0.00495 0.10283

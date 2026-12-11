@@ -1,0 +1,17 @@
+solved M=320 N=40000 Nr=1000 in 458s
+DMFT T= 25: sign flips 0.4879  mean w^2 0.0458  mean r''(w) 0.1936  frac r''<0 0.4777
+DMFT T= 50: sign flips 0.5005  mean w^2 0.0468  mean r''(w) 0.2697  frac r''<0 0.4660
+DMFT T=100: sign flips 0.5020  mean w^2 0.0469  mean r''(w) 0.2752  frac r''<0 0.4651
+DMFT T=200: sign flips 0.5020  mean w^2 0.0469  mean r''(w) 0.2753  frac r''<0 0.4650
+DMFT T=320: sign flips 0.5020  mean w^2 0.0469  mean r''(w) 0.2753  frac r''<0 0.4650
+DMFT velocity g_{319} = 1.035e-06
+   g_100 = 1.241e-04
+   g_150 = 6.165e-06
+   g_200 = 2.369e-06
+   g_319 = 1.035e-06
+criterion: kappa=(rho/delta)^2=2e-04, delta=0.004, N=  2500 samples: AO*(nu_flat)=+0.3805; need g_T0 < mu*rho = 1.94e-05: HOLDS
+criterion: kappa=(rho/delta)^2=2e-04, delta=0.004, N= 10000 samples: AO*(nu_flat)=+0.3517; need g_T0 < mu*rho = 1.79e-05: HOLDS
+criterion: kappa=(rho/delta)^2=2e-04, delta=0.004, N= 40000 samples: AO*(nu_flat)=+0.3502; need g_T0 < mu*rho = 1.78e-05: HOLDS
+criterion: kappa=(rho/delta)^2=1e-03, delta=0.004, N=  2500 samples: AO*(nu_flat)=+0.3777; need g_T0 < mu*rho = 4.30e-05: HOLDS
+criterion: kappa=(rho/delta)^2=1e-03, delta=0.004, N= 10000 samples: AO*(nu_flat)=+0.3494; need g_T0 < mu*rho = 3.98e-05: HOLDS
+criterion: kappa=(rho/delta)^2=1e-03, delta=0.004, N= 40000 samples: AO*(nu_flat)=+0.3478; need g_T0 < mu*rho = 3.96e-05: HOLDS

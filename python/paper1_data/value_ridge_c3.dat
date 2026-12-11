@@ -1,0 +1,6 @@
+# ridge, c_reg=3: (V(1)-V(0))/n, standard error, c_star. Source: results/ridge_frozen_path.log (guerra2.py)
+p val err cstar
+40 0.03610 0.00272 0.03440
+80 0.04196 0.00234 0.03440
+160 0.03285 0.00201 0.03440
+240 0.03357 0.00216 0.03440

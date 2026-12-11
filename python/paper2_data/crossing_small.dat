@@ -1,0 +1,7 @@
+# level-crossing identity inside the hypothesis of prop:crossing (|I_L|=12, |I_R|=10, p=10, n=20; non-degeneracy checked: rank 120 of 120 for every set):
+# (n/2) E_t[Pi 1{G_t<h}]/h divided by E V_1 - E V_0, vs window h; error = s.e. of the crossing estimate / (E V_1 - E V_0), as in crossing.dat. Source: results/crossing_small.log (crossing.py small)
+# raw: k1s0 EV=2.713, k1s1 EV=2.396, k2s0 EV=3.675, k2s1 EV=4.531
+h k1s0 k1s0_err k1s1 k1s1_err k2s0 k2s0_err k2s1 k2s1_err
+0.4 0.9311 0.0114 0.9036 0.0117 0.9456 0.0150 0.9665 0.0161
+0.2 0.9779 0.0177 0.9516 0.0175 0.9592 0.0218 0.9863 0.0236
+0.1 0.9842 0.0254 0.9858 0.0255 0.9986 0.0318 0.9740 0.0333

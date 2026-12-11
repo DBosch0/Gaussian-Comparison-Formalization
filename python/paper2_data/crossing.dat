@@ -1,0 +1,6 @@
+# level-crossing identity: (n/2) E_t[Pi 1{G_t<h}]/h divided by E V_1 - E V_0, vs window h. Source: results/crossing.log (crossing.py)
+# raw: k1s0 EV=6.065, k1s1 EV=6.117, k2s0 EV=9.553, k2s1 EV=10.813
+h k1s0 k1s0_err k1s1 k1s1_err k2s0 k2s0_err k2s1 k2s1_err
+0.4 0.8910 0.0097 0.9086 0.0098 0.9487 0.0129 0.9471 0.0140
+0.2 0.9392 0.0148 0.9598 0.0150 0.9819 0.0191 0.9931 0.0208
+0.1 0.9866 0.0219 1.0244 0.0224 0.9888 0.0275 0.9999 0.0301

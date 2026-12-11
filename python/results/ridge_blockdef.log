@@ -1,0 +1,12 @@
+creg=1  det G=6.667e-02
+  sign pattern of responses: min eig Pn_rr=0.500 (>0)  max eig Pn_uu=-0.342 (<0)  max eig Pp_zz=-0.065 (<0)  min eig Pp_DtDt=0.028 (>0)
+  min over s of lambda_min(P_s)=1.0000  lambda_min(N_s)=1.5000   (creg=1)   min over s,tau of gap in (L,R) coords = 1.2833
+  cross blocks r-u, z-Dt are min-max:  |A_L[r,u]|=1.00 |A_R[z,Dt]|=5.30 ; coupling tau*(r.z + u.Dt)
+creg=3  det G=6.667e-02
+  sign pattern of responses: min eig Pn_rr=0.285 (>0)  max eig Pn_uu=-0.245 (<0)  max eig Pp_zz=-0.087 (<0)  min eig Pp_DtDt=0.035 (>0)
+  min over s of lambda_min(P_s)=3.0000  lambda_min(N_s)=3.5000   (creg=3)   min over s,tau of gap in (L,R) coords = 3.1233
+  cross blocks r-u, z-Dt are min-max:  |A_L[r,u]|=1.00 |A_R[z,Dt]|=5.30 ; coupling tau*(r.z + u.Dt)
+creg=10  det G=6.667e-02
+  sign pattern of responses: min eig Pn_rr=0.098 (>0)  max eig Pn_uu=-0.093 (<0)  max eig Pp_zz=-0.068 (<0)  min eig Pp_DtDt=0.037 (>0)
+  min over s of lambda_min(P_s)=10.0000  lambda_min(N_s)=10.5000   (creg=10)   min over s,tau of gap in (L,R) coords = 10.0404
+  cross blocks r-u, z-Dt are min-max:  |A_L[r,u]|=1.00 |A_R[z,Dt]|=5.30 ; coupling tau*(r.z + u.Dt)

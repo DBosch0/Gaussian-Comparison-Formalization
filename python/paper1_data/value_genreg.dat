@@ -1,0 +1,5 @@
+# general convex regulariser, gamma=1, lambda=0.3, K=3, 12 seeds. Source: results/bengen_gamma1.log (bengen.py)
+p val err cstar
+40 0.06291 0.00560 0.05111
+80 0.04714 0.00441 0.05111
+160 0.05508 0.00408 0.05111

@@ -1,0 +1,21 @@
+GAMMA=1 LAMR=0.3 | mu=min(LAMR,1/A)=0.30 | Stein (MC, rel) 1.3e-02 | sign pattern: SL_v1 max -0.011  SL_v2 min 0.053  SR_W min 0.319  SR_rho max -0.293 | c*=0.05111
+p= 40 (30 seeds, 7s): (V1-V0)/n=0.05423+-0.00427 vs c*=0.05111 | Gram drift 0.0161+-0.0297 | resp drift 0.0023+-0.0023 | block margin 0.416 | res 1e-15
+      obs logdet     E[zeta(x1)]=+0.59846   E[zeta(x1)-zeta(x0)] = +0.00194 +- 0.00709  (0.3 sigma)
+      obs tanh_mean  E[zeta(x1)]=-0.00138   E[zeta(x1)-zeta(x0)] = -0.00430 +- 0.00399  (1.1 sigma)
+      obs abs_wT     E[zeta(x1)]=+0.20491   E[zeta(x1)-zeta(x0)] = -0.00659 +- 0.00465  (1.4 sigma)
+      obs pair       E[zeta(x1)]=+0.00009   E[zeta(x1)-zeta(x0)] = -0.00012 +- 0.00020  (0.6 sigma)
+      obs res2       E[zeta(x1)]=+1.13290   E[zeta(x1)-zeta(x0)] = +0.00789 +- 0.01264  (0.6 sigma)
+      obs row1       E[zeta(x1)]=+0.02266   E[zeta(x1)-zeta(x0)] = -0.05415 +- 0.03048  (1.8 sigma)
+      obs nfluct     E[zeta(x1)]=+0.05413   E[zeta(x1)-zeta(x0)] = -0.00658 +- 0.01163  (0.6 sigma)
+      obs XR         E[zeta(x1)]=+0.32510   E[zeta(x1)-zeta(x0)] = -0.05662 +- 0.01328  (4.3 sigma)
+      obs res2_X     E[zeta(x1)]=+0.23510   E[zeta(x1)-zeta(x0)] = -0.08368 +- 0.00623  (13.4 sigma)
+p= 80 (30 seeds, 41s): (V1-V0)/n=0.05138+-0.00330 vs c*=0.05111 | Gram drift 0.0503+-0.0206 | resp drift 0.0041+-0.0013 | block margin 0.405 | res 2e-15
+      obs logdet     E[zeta(x1)]=+0.63585   E[zeta(x1)-zeta(x0)] = +0.01063 +- 0.00483  (2.2 sigma)
+      obs tanh_mean  E[zeta(x1)]=+0.00367   E[zeta(x1)-zeta(x0)] = -0.00149 +- 0.00289  (0.5 sigma)
+      obs abs_wT     E[zeta(x1)]=+0.21295   E[zeta(x1)-zeta(x0)] = +0.00561 +- 0.00377  (1.5 sigma)
+      obs pair       E[zeta(x1)]=-0.00009   E[zeta(x1)-zeta(x0)] = +0.00005 +- 0.00005  (0.8 sigma)
+      obs res2       E[zeta(x1)]=+1.21616   E[zeta(x1)-zeta(x0)] = -0.01127 +- 0.01024  (1.1 sigma)
+      obs row1       E[zeta(x1)]=-0.03392   E[zeta(x1)-zeta(x0)] = -0.02640 +- 0.02448  (1.1 sigma)
+      obs nfluct     E[zeta(x1)]=+0.08978   E[zeta(x1)-zeta(x0)] = -0.01332 +- 0.02219  (0.6 sigma)
+      obs XR         E[zeta(x1)]=+0.33230   E[zeta(x1)-zeta(x0)] = -0.05609 +- 0.00686  (8.2 sigma)
+      obs res2_X     E[zeta(x1)]=+0.24244   E[zeta(x1)-zeta(x0)] = -0.08633 +- 0.00412  (20.9 sigma)

@@ -1,0 +1,8 @@
+p=10 n=20 |I_L|=12 |I_R|=10 k=1 set 0: rank 120 of 120 (np+(n+p)k=230) -> hypothesis holds
+p=10 n=20 |I_L|=12 |I_R|=10 k=1 set 1: rank 120 of 120 (np+(n+p)k=230) -> hypothesis holds
+p=10 n=20 |I_L|=12 |I_R|=10 k=2 set 0: rank 120 of 120 (np+(n+p)k=260) -> hypothesis holds
+p=10 n=20 |I_L|=12 |I_R|=10 k=2 set 1: rank 120 of 120 (np+(n+p)k=260) -> hypothesis holds
+p=20 n=40 |I_L|=40 |I_R|=40 k=1 set 0: rank 840 of 1600 (np+(n+p)k=860) -> hypothesis FAILS
+p=20 n=40 |I_L|=40 |I_R|=40 k=1 set 1: rank 840 of 1600 (np+(n+p)k=860) -> hypothesis FAILS
+p=20 n=40 |I_L|=40 |I_R|=40 k=2 set 0: rank 879 of 1600 (np+(n+p)k=920) -> hypothesis FAILS
+p=20 n=40 |I_L|=40 |I_R|=40 k=2 set 1: rank 879 of 1600 (np+(n+p)k=920) -> hypothesis FAILS

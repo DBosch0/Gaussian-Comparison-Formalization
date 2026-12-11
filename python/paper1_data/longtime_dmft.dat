@@ -1,0 +1,7 @@
+# DMFT sign-flip fraction, rigorous regime (alpha=8,m=6,a=3.5,b=4). Source: results/dmft_long.log (dmft_long.py)
+T flip
+25 0.4879
+50 0.5005
+100 0.5020
+200 0.5020
+320 0.5020

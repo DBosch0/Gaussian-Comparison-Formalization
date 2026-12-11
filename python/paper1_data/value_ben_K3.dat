@@ -1,0 +1,5 @@
+# BEN, K=3 (20, 10, 12 seeds). Source: results/ben_frozen_K3.log (p=40,80), results/ben_drift_ridgeasben_K5.log (p=160, 12 seeds)
+p val err cstar
+40 0.10496 0.01055 0.09566
+80 0.09840 0.00743 0.09566
+160 0.10439 0.00706 0.09566

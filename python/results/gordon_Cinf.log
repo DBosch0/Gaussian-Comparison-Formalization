@@ -1,0 +1,2 @@
+K=3 M=100000  dim(theta)=114 | consistency |Theta(theta*)-theta*|/|theta*| = 3.92e-03 (Monte Carlo level)
+singular values of I - DTheta_inf(theta*): min 0.0574  max 17.4796  | spectral radius of DTheta_inf: 0.6648 | eigenvalue of DTheta closest to 1: 0.3054

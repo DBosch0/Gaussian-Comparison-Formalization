@@ -1,0 +1,6 @@
+# rigorous regime, T=400, more seeds (40, 20, 10 at p=300,1200,2400). Source: results/flipcheck.log (flipcheck.py)
+# Tplot: horizontal position in the figure (T=400, offset for legibility)
+p T Tplot flip err
+300 400 385 0.5018 0.0044
+1200 400 400 0.5031 0.0032
+2400 400 416 0.4985 0.0040

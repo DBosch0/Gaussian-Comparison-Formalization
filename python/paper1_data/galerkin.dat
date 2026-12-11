@@ -1,0 +1,7 @@
+# relative L2(0,T) error of Galerkin w_K vs exact gradient flow, mean of 2 seeds. Source: results/galerkin_and_gordon.log (galben.py)
+K p20 p40 p80 p160
+3 7.54e-03 8.06e-03 7.45e-03 8.16e-03
+5 1.55e-04 2.32e-04 1.95e-04 2.33e-04
+7 2.40e-06 5.24e-06 4.04e-06 5.44e-06
+9 4.91e-08 1.36e-07 9.73e-08 1.58e-07
+12 2.68e-10 9.96e-10 6.64e-10 1.28e-09

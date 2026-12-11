@@ -1,0 +1,9 @@
+M=6 eta=0.2 batch fraction b=0.5 feature-keep fraction q=1 | DMFT fixed point in 22 iterations (10s), dif=1.1e-13 | DMFT predictions: E|w_M|=0.7040 E w_M^2=0.6666 P(sign flip)=0.2449 train loss=0.1399
+   causality check: max|Gv upper/diag| = 0.0e+00  max|Gu strictly upper| = 0.0e+00
+p=3200 (40 seeds, 1523s): rel. drift  C_v 0.0032+-0.0048  C_u 0.0027+-0.0036  G_v 0.0031+-0.0017  G_u 0.0019+-0.0020
+      obs abs_wM          E[zeta(x1)]=+0.70559   E[zeta(x1)-zeta(x0)] = -0.00009 +- 0.00182  (0.0 sigma)
+      obs wM2             E[zeta(x1)]=+0.67030   E[zeta(x1)-zeta(x0)] = +0.00081 +- 0.00300  (0.3 sigma)
+      obs signflip        E[zeta(x1)]=+0.24505   E[zeta(x1)-zeta(x0)] = +0.00330 +- 0.00168  (2.0 sigma)
+      obs trainloss       E[zeta(x1)]=+0.14070   E[zeta(x1)-zeta(x0)] = +0.00037 +- 0.00048  (0.8 sigma)
+      obs nonconvex_frac  E[zeta(x1)]=+0.97744   E[zeta(x1)-zeta(x0)] = -0.00031 +- 0.00045  (0.7 sigma)
+      obs Xw2             E[zeta(x1)]=+0.37915   E[zeta(x1)-zeta(x0)] = -0.28674 +- 0.00305  (94.0 sigma)

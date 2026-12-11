@@ -1,0 +1,12 @@
+relative L2([0,T]) error of Galerkin w_K vs gradient flow, normalised per coordinate (mean over 2 seeds)
+   p \ K          3         5         7         9        12
+    20     7.54e-03  1.55e-04  2.40e-06  4.91e-08  2.68e-10
+    40     8.06e-03  2.32e-04  5.24e-06  1.36e-07  9.96e-10
+    80     7.45e-03  1.95e-04  4.04e-06  9.73e-08  6.64e-10
+   160     8.16e-03  2.33e-04  5.44e-06  1.58e-07  1.28e-09
+KAP=2.0 SRCSCALE=1 ONS=1 | eig Q_L: [0.0005 0.0045 0.0164 0.0321 0.0635 0.2082]  eig Q_R: [2.000e-04 3.300e-03 7.100e-03 4.000e-02 1.027e-01 9.395e-01]
+K=3 M=200000 | sign pattern: SL_v1v1 max=-0.007(<=0) SL_v2v2 min=0.030(>=0) SR_WW min=0.310(>=0) SR_rr max=-0.268(<=0)
+   Stein identities: |SL + chiR0/2| = 4.3e-11  |SR + a chiL0/2| = 5.6e-11  (|SL|=0.42 |SR|=0.36)
+p= 20 (3 seeds): (V_aux - V_frozen(0))/n = 0.09521 +- 0.00310  [predicted c* = 0.09566] | (V_aux - V_original)/n = +0.02888 +- 0.01892 | |x_aux - x_frozen|/|x_frozen| = 0.207 | min|eig H_aux| = 0.617 | res 7e-01
+p= 40 (3 seeds): (V_aux - V_frozen(0))/n = 0.09520 +- 0.00279  [predicted c* = 0.09566] | (V_aux - V_original)/n = -0.05012 +- 0.01426 | |x_aux - x_frozen|/|x_frozen| = 0.149 | min|eig H_aux| = 0.742 | res 6e-14
+p= 80 (3 seeds): (V_aux - V_frozen(0))/n = 0.09208 +- 0.00180  [predicted c* = 0.09566] | (V_aux - V_original)/n = -0.01162 +- 0.00949 | |x_aux - x_frozen|/|x_frozen| = 0.101 | min|eig H_aux| = 0.781 | res 1e-14

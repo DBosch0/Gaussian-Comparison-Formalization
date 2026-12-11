@@ -1,0 +1,10 @@
+identity checks at the fixed point and stability radius r(T) = alpha*rho(P_p P_n)^2:
+  creg=1   K=3: |Sigma_R+(a/2)P_n|=1.6e-12  |Sigma_L+(1/2)P_p|=3.0e-12   r(T)=0.0568   lmin(Q_L - T(Q_L))=3.29e-03 (>0?)  lmin(Q_L)=6.5e-03
+  creg=1   K=5: |Sigma_R+(a/2)P_n|=1.7e-12  |Sigma_L+(1/2)P_p|=2.9e-12   r(T)=0.0571   lmin(Q_L - T(Q_L))=2.45e-04 (>0?)  lmin(Q_L)=1.5e-03
+  creg=1   K=8: |Sigma_R+(a/2)P_n|=1.6e-12  |Sigma_L+(1/2)P_p|=2.9e-12   r(T)=0.0571   lmin(Q_L - T(Q_L))=1.12e-05 (>0?)  lmin(Q_L)=3.0e-04
+  creg=3   K=3: |Sigma_R+(a/2)P_n|=1.8e-12  |Sigma_L+(1/2)P_p|=3.7e-12   r(T)=0.0076   lmin(Q_L - T(Q_L))=1.21e-03 (>0?)  lmin(Q_L)=1.3e-03
+  creg=3   K=5: |Sigma_R+(a/2)P_n|=1.2e-12  |Sigma_L+(1/2)P_p|=1.4e-12   r(T)=0.0076   lmin(Q_L - T(Q_L))=1.37e-04 (>0?)  lmin(Q_L)=2.2e-04
+  creg=3   K=8: |Sigma_R+(a/2)P_n|=1.9e-12  |Sigma_L+(1/2)P_p|=1.4e-12   r(T)=0.0076   lmin(Q_L - T(Q_L))=7.46e-06 (>0?)  lmin(Q_L)=3.0e-05
+  creg=10  K=3: |Sigma_R+(a/2)P_n|=6.3e-12  |Sigma_L+(1/2)P_p|=9.1e-12   r(T)=0.0002   lmin(Q_L - T(Q_L))=6.05e-05 (>0?)  lmin(Q_L)=6.1e-05
+  creg=10  K=5: |Sigma_R+(a/2)P_n|=5.5e-12  |Sigma_L+(1/2)P_p|=5.0e-12   r(T)=0.0002   lmin(Q_L - T(Q_L))=2.52e-05 (>0?)  lmin(Q_L)=2.5e-05
+  creg=10  K=8: |Sigma_R+(a/2)P_n|=5.4e-12  |Sigma_L+(1/2)P_p|=3.3e-12   r(T)=0.0002   lmin(Q_L - T(Q_L))=3.40e-06 (>0?)  lmin(Q_L)=3.6e-06

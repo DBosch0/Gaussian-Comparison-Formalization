@@ -1,0 +1,27 @@
+creg=3  (|Q_L|=0.151 |Q_R|=0.268)
+  s=0.00  |Gamma_L(s)-Q_L| = 1.1e-09   |Gamma_R(s)-Q_R| = 3.9e-09
+  s=0.25  |Gamma_L(s)-Q_L| = 1.1e-09   |Gamma_R(s)-Q_R| = 4.0e-09
+  s=0.50  |Gamma_L(s)-Q_L| = 1.1e-09   |Gamma_R(s)-Q_R| = 4.2e-09
+  s=0.75  |Gamma_L(s)-Q_L| = 1.1e-09   |Gamma_R(s)-Q_R| = 4.4e-09
+  s=1.00  |Gamma_L(s)-Q_L| = 1.1e-09   |Gamma_R(s)-Q_R| = 4.6e-09
+  min_s dist(spec(A_L A_R), [0,inf)) = 1.338e+01   (A_L invertible: min|eig A_L| = 3.150)
+  spec(A_L(1)A_R(1)) = [-53.672 +0.j    -15.227-12.527j -15.227+12.527j -13.385 +0.j
+ -12.895 -5.902j -12.895 +5.902j]
+creg=1  (|Q_L|=0.609 |Q_R|=0.449)
+  s=0.00  |Gamma_L(s)-Q_L| = 4.4e-09   |Gamma_R(s)-Q_R| = 6.5e-09
+  s=0.25  |Gamma_L(s)-Q_L| = 4.5e-09   |Gamma_R(s)-Q_R| = 7.2e-09
+  s=0.50  |Gamma_L(s)-Q_L| = 4.5e-09   |Gamma_R(s)-Q_R| = 8.0e-09
+  s=0.75  |Gamma_L(s)-Q_L| = 4.6e-09   |Gamma_R(s)-Q_R| = 9.0e-09
+  s=1.00  |Gamma_L(s)-Q_L| = 4.7e-09   |Gamma_R(s)-Q_R| = 1.0e-08
+  min_s dist(spec(A_L A_R), [0,inf)) = 3.394e+00   (A_L invertible: min|eig A_L| = 1.351)
+  spec(A_L(1)A_R(1)) = [-27.039+0.j     -3.394+0.j     -3.378-5.83j   -3.378+5.83j
+  -2.556-2.592j  -2.556+2.592j]
+creg=10  (|Q_L|=0.019 |Q_R|=0.092)
+  s=0.00  |Gamma_L(s)-Q_L| = 1.3e-10   |Gamma_R(s)-Q_R| = 1.3e-09
+  s=0.25  |Gamma_L(s)-Q_L| = 1.3e-10   |Gamma_R(s)-Q_R| = 1.3e-09
+  s=0.50  |Gamma_L(s)-Q_L| = 1.3e-10   |Gamma_R(s)-Q_R| = 1.4e-09
+  s=0.75  |Gamma_L(s)-Q_L| = 1.3e-10   |Gamma_R(s)-Q_R| = 1.4e-09
+  s=1.00  |Gamma_L(s)-Q_L| = 1.3e-10   |Gamma_R(s)-Q_R| = 1.4e-09
+  min_s dist(spec(A_L A_R), [0,inf)) = 1.121e+02   (A_L invertible: min|eig A_L| = 10.049)
+  spec(A_L(1)A_R(1)) = [-201.295 +0.j    -122.822-37.399j -122.822+37.399j -112.858-18.707j
+ -112.858+18.707j -112.146 +0.j   ]

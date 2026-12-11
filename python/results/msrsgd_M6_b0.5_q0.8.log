@@ -1,0 +1,23 @@
+M=6 eta=0.2 batch fraction b=0.5 feature-keep fraction q=0.8 | DMFT fixed point in 20 iterations (9s), dif=8.3e-14 | DMFT predictions: E|w_M|=0.6991 E w_M^2=0.6503 P(sign flip)=0.2124 train loss=0.1657
+   causality check: max|Gv upper/diag| = 0.0e+00  max|Gu strictly upper| = 0.0e+00
+p= 100 (40 seeds, 1s): rel. drift  C_v 0.0456+-0.0196  C_u 0.0408+-0.0147  G_v 0.0170+-0.0093  G_u 0.0162+-0.0052
+      obs abs_wM          E[zeta(x1)]=+0.70658   E[zeta(x1)-zeta(x0)] = +0.01548 +- 0.00773  (2.0 sigma)
+      obs wM2             E[zeta(x1)]=+0.66534   E[zeta(x1)-zeta(x0)] = +0.03045 +- 0.01251  (2.4 sigma)
+      obs signflip        E[zeta(x1)]=+0.21750   E[zeta(x1)-zeta(x0)] = +0.00775 +- 0.00913  (0.8 sigma)
+      obs trainloss       E[zeta(x1)]=+0.16519   E[zeta(x1)-zeta(x0)] = -0.00508 +- 0.00334  (1.5 sigma)
+      obs nonconvex_frac  E[zeta(x1)]=+0.97475   E[zeta(x1)-zeta(x0)] = +0.00250 +- 0.00254  (1.0 sigma)
+      obs Xw2             E[zeta(x1)]=+0.44964   E[zeta(x1)-zeta(x0)] = -0.19067 +- 0.01565  (12.2 sigma)
+p= 400 (40 seeds, 10s): rel. drift  C_v 0.0086+-0.0061  C_u 0.0227+-0.0087  G_v 0.0052+-0.0045  G_u 0.0134+-0.0049
+      obs abs_wM          E[zeta(x1)]=+0.70157   E[zeta(x1)-zeta(x0)] = -0.00124 +- 0.00501  (0.2 sigma)
+      obs wM2             E[zeta(x1)]=+0.65539   E[zeta(x1)-zeta(x0)] = -0.00032 +- 0.00798  (0.0 sigma)
+      obs signflip        E[zeta(x1)]=+0.20769   E[zeta(x1)-zeta(x0)] = -0.00306 +- 0.00441  (0.7 sigma)
+      obs trainloss       E[zeta(x1)]=+0.16739   E[zeta(x1)-zeta(x0)] = +0.00044 +- 0.00134  (0.3 sigma)
+      obs nonconvex_frac  E[zeta(x1)]=+0.97550   E[zeta(x1)-zeta(x0)] = +0.00069 +- 0.00134  (0.5 sigma)
+      obs Xw2             E[zeta(x1)]=+0.44296   E[zeta(x1)-zeta(x0)] = -0.21030 +- 0.00859  (24.5 sigma)
+p=1600 (40 seeds, 144s): rel. drift  C_v 0.0082+-0.0048  C_u 0.0094+-0.0033  G_v 0.0059+-0.0037  G_u 0.0047+-0.0019
+      obs abs_wM          E[zeta(x1)]=+0.69801   E[zeta(x1)-zeta(x0)] = -0.00056 +- 0.00228  (0.2 sigma)
+      obs wM2             E[zeta(x1)]=+0.64879   E[zeta(x1)-zeta(x0)] = -0.00183 +- 0.00353  (0.5 sigma)
+      obs signflip        E[zeta(x1)]=+0.21194   E[zeta(x1)-zeta(x0)] = -0.00016 +- 0.00169  (0.1 sigma)
+      obs trainloss       E[zeta(x1)]=+0.16599   E[zeta(x1)-zeta(x0)] = +0.00076 +- 0.00073  (1.0 sigma)
+      obs nonconvex_frac  E[zeta(x1)]=+0.97517   E[zeta(x1)-zeta(x0)] = -0.00011 +- 0.00062  (0.2 sigma)
+      obs Xw2             E[zeta(x1)]=+0.44367   E[zeta(x1)-zeta(x0)] = -0.21360 +- 0.00396  (54.0 sigma)

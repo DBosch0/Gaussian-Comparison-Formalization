@@ -1,0 +1,32 @@
+limit solved in 211s, it=85 dif=8.3e-11
+GAMMA=1 LAMR=0.05 | mu=min(LAMR,1/A)=0.05 | Stein (MC, rel) 1.1e-02 | sign pattern: SL_v1 max -0.010  SL_v2 min 0.048  SR_W min 0.316  SR_rho max -0.286 | c*=0.06198
+p= 40 (12 seeds, 3s): (V1-V0)/n=0.07618+-0.00684 vs c*=0.06198 | Gram drift 0.1039+-0.0473 | resp drift 0.0097+-0.0043 | block margin 0.131 | res 2e-15
+      obs logdet     E[zeta(x1)]=+0.70178   E[zeta(x1)-zeta(x0)] = +0.02546 +- 0.01643  (1.5 sigma)
+      obs tanh_mean  E[zeta(x1)]=-0.00475   E[zeta(x1)-zeta(x0)] = -0.00572 +- 0.00589  (1.0 sigma)
+      obs abs_wT     E[zeta(x1)]=+0.24150   E[zeta(x1)-zeta(x0)] = -0.00491 +- 0.00614  (0.8 sigma)
+      obs pair       E[zeta(x1)]=+0.00000   E[zeta(x1)-zeta(x0)] = -0.00007 +- 0.00037  (0.2 sigma)
+      obs res2       E[zeta(x1)]=+1.12313   E[zeta(x1)-zeta(x0)] = +0.01878 +- 0.02495  (0.8 sigma)
+      obs row1       E[zeta(x1)]=+0.04789   E[zeta(x1)-zeta(x0)] = -0.01151 +- 0.04662  (0.2 sigma)
+      obs nfluct     E[zeta(x1)]=+0.04687   E[zeta(x1)-zeta(x0)] = -0.00735 +- 0.00456  (1.6 sigma)
+      obs XR         E[zeta(x1)]=+0.40414   E[zeta(x1)-zeta(x0)] = -0.07481 +- 0.02860  (2.6 sigma)
+      obs res2_X     E[zeta(x1)]=+0.22781   E[zeta(x1)-zeta(x0)] = -0.09154 +- 0.01143  (8.0 sigma)
+p= 80 (12 seeds, 17s): (V1-V0)/n=0.05753+-0.00526 vs c*=0.06198 | Gram drift 0.0230+-0.0175 | resp drift 0.0046+-0.0026 | block margin 0.126 | res 2e-15
+      obs logdet     E[zeta(x1)]=+0.76059   E[zeta(x1)-zeta(x0)] = +0.00809 +- 0.01010  (0.8 sigma)
+      obs tanh_mean  E[zeta(x1)]=+0.00627   E[zeta(x1)-zeta(x0)] = +0.00131 +- 0.00357  (0.4 sigma)
+      obs abs_wT     E[zeta(x1)]=+0.25535   E[zeta(x1)-zeta(x0)] = +0.01499 +- 0.00812  (1.8 sigma)
+      obs pair       E[zeta(x1)]=-0.00011   E[zeta(x1)-zeta(x0)] = +0.00010 +- 0.00007  (1.4 sigma)
+      obs res2       E[zeta(x1)]=+1.20097   E[zeta(x1)-zeta(x0)] = -0.02493 +- 0.01816  (1.4 sigma)
+      obs row1       E[zeta(x1)]=-0.07443   E[zeta(x1)-zeta(x0)] = -0.00504 +- 0.04721  (0.1 sigma)
+      obs nfluct     E[zeta(x1)]=+0.07956   E[zeta(x1)-zeta(x0)] = -0.00512 +- 0.00985  (0.5 sigma)
+      obs XR         E[zeta(x1)]=+0.45027   E[zeta(x1)-zeta(x0)] = -0.12897 +- 0.01956  (6.6 sigma)
+      obs res2_X     E[zeta(x1)]=+0.25290   E[zeta(x1)-zeta(x0)] = -0.11220 +- 0.00837  (13.4 sigma)
+p=160 (12 seeds, 114s): (V1-V0)/n=0.06701+-0.00476 vs c*=0.06198 | Gram drift 0.0462+-0.0337 | resp drift 0.0045+-0.0031 | block margin 0.116 | res 3e-15
+      obs logdet     E[zeta(x1)]=+0.73575   E[zeta(x1)-zeta(x0)] = +0.01444 +- 0.01043  (1.4 sigma)
+      obs tanh_mean  E[zeta(x1)]=-0.00143   E[zeta(x1)-zeta(x0)] = +0.00009 +- 0.00294  (0.0 sigma)
+      obs abs_wT     E[zeta(x1)]=+0.24714   E[zeta(x1)-zeta(x0)] = +0.00408 +- 0.00469  (0.9 sigma)
+      obs pair       E[zeta(x1)]=-0.00007   E[zeta(x1)-zeta(x0)] = +0.00001 +- 0.00003  (0.3 sigma)
+      obs res2       E[zeta(x1)]=+1.22193   E[zeta(x1)-zeta(x0)] = -0.00155 +- 0.01065  (0.1 sigma)
+      obs row1       E[zeta(x1)]=-0.08748   E[zeta(x1)-zeta(x0)] = -0.07262 +- 0.03740  (1.9 sigma)
+      obs nfluct     E[zeta(x1)]=+0.07534   E[zeta(x1)-zeta(x0)] = -0.01910 +- 0.01318  (1.4 sigma)
+      obs XR         E[zeta(x1)]=+0.41729   E[zeta(x1)-zeta(x0)] = -0.09268 +- 0.01687  (5.5 sigma)
+      obs res2_X     E[zeta(x1)]=+0.23836   E[zeta(x1)-zeta(x0)] = -0.10545 +- 0.00563  (18.7 sigma)

@@ -1,0 +1,7 @@
+# relative Gram deviation |Gamma(x_s)-Q|/|Q| of single realisations at s=0 and s=1 (mean over seeds)
+# ridge c_reg=3: results/ridge_frozen_path.log; BEN K=3: results/ben_frozen_K3.log (p=40,80), ben_drift_ridgeasben_K5.log (p=160)
+p ridge_s0 ridge_s1 ben_s0 ben_s1
+40 0.232 0.248 0.270 0.224
+80 0.196 0.207 0.164 0.190
+160 0.138 0.140 0.127 0.141
+240 0.099 0.094 nan nan

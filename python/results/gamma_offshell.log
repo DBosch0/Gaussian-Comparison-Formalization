@@ -1,0 +1,8 @@
+sym sqrt x=(0, 0) y=(1, 1): MC D = +47.503   formula = +47.430
+sym sqrt x=(0, 0) y=(1, 0): MC D = +0.076   formula = +0.000
+sym sqrt x=(0, 1) y=(1, 1): MC D = -0.025   formula = +0.000
+sym sqrt x=(0, 0) y=(0, 0): MC D = +0.026   formula = +0.000
+Cholesky x=(0, 0) y=(1, 1): MC D = +44.939   formula = +45.109
+Cholesky x=(0, 0) y=(1, 0): MC D = -0.083   formula = -0.000
+Cholesky x=(0, 1) y=(1, 1): MC D = -0.245   formula = +0.000
+Cholesky x=(0, 0) y=(0, 0): MC D = -0.150   formula = +0.000

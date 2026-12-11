@@ -1,0 +1,6 @@
+# k=2 orbit model, single outer basin: (beta n m/2) int_0^1 E<Pi_skew>_t dt; prediction -2/c2 = -2. Source: results/orbit_scaling.log (orbitscale.py)
+n b1m05 b1m05_err b4m05 b4m05_err b4m025 b4m025_err
+100 -2.008 0.027 -2.077 0.029 -2.059 0.029
+400 -2.050 0.018 -2.067 0.018 -2.063 0.018
+1600 -1.992 0.007 -1.995 0.007 -1.994 0.007
+6400 -1.999 0.003 -2.000 0.003 -2.000 0.003

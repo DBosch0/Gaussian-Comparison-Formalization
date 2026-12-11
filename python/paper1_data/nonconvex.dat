@@ -1,0 +1,7 @@
+# non-convex gradient descent, causal MSR frozen path, M=6, eta=0.2, 40 seeds. Source: results/msrgd_M6.log (msrgd.py)
+# relative drifts of correlation (C) and response (G) functions; Xw2 = |E[zeta(x1)-zeta(x0)]| for the X-dependent control n^{-1}|X w_M|^2
+p Cw Cw_err Cu Cu_err Gw Gw_err Gu Gu_err Xw2 Xw2_err flip flip_err loss loss_err
+100 0.0120 0.0191 0.0149 0.0117 0.0083 0.0169 0.0085 0.0064 0.28497 0.01323 -0.00125 0.00851 -0.00348 0.00274
+400 0.0191 0.0126 0.0078 0.0059 0.0163 0.0083 0.0044 0.0027 0.29339 0.00728 -0.01350 0.00451 0.00231 0.00129
+1600 0.0044 0.0061 0.0042 0.0025 0.0022 0.0038 0.0023 0.0013 0.30446 0.00323 0.00014 0.00220 0.00112 0.00056
+3200 0.0053 0.0053 0.0033 0.0022 0.0005 0.0017 0.0020 0.0012 0.29787 0.00250 -0.00220 0.00144 0.00040 0.00044

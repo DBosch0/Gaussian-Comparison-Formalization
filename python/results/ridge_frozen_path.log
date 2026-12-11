@@ -1,0 +1,7 @@
+p= 80 creg=3 (10 seeds): (V(1)-V(0))/n = 0.04196 +- 0.00234  vs predicted constant 0.03440 | rel. Gram deviation from Q at s=0,.5,1: 0.196 0.197 0.207 | min|eig H_s| s=0,.5,1: 0.359 0.349 0.342
+p= 80 creg=1 (10 seeds): (V(1)-V(0))/n = 0.11695 +- 0.00537  vs predicted constant 0.10283 | rel. Gram deviation from Q at s=0,.5,1: 0.186 0.203 0.215 | min|eig H_s| s=0,.5,1: 0.402 0.345 0.322
+p= 40 creg=3 (40 seeds): (V(1)-V(0))/n = 0.03610 +- 0.00272  vs predicted constant 0.03440 | rel. Gram deviation from Q at s=0,.5,1: 0.232 0.239 0.248 | min|eig H_s| s=0,.5,1: 0.359 0.349 0.342
+p=160 creg=3 (10 seeds): (V(1)-V(0))/n = 0.03285 +- 0.00201  vs predicted constant 0.03440 | rel. Gram deviation from Q at s=0,.5,1: 0.138 0.141 0.140 | min|eig H_s| s=0,.5,1: 0.359 0.349 0.342
+p=160 creg=1 (10 seeds): (V(1)-V(0))/n = 0.10413 +- 0.00495  vs predicted constant 0.10283 | rel. Gram deviation from Q at s=0,.5,1: 0.130 0.120 0.142 | min|eig H_s| s=0,.5,1: 0.402 0.345 0.322
+p= 40 creg=1 (40 seeds): (V(1)-V(0))/n = 0.11103 +- 0.00510  vs predicted constant 0.10283 | rel. Gram deviation from Q at s=0,.5,1: 0.231 0.235 0.268 | min|eig H_s| s=0,.5,1: 0.402 0.346 0.322
+p=240 creg=3 (6 seeds): (V(1)-V(0))/n = 0.03357 +- 0.00216  vs predicted constant 0.03440 | rel. Gram deviation from Q at s=0,.5,1: 0.099 0.097 0.094 | min|eig H_s| s=0,.5,1: 0.359 0.349 0.342

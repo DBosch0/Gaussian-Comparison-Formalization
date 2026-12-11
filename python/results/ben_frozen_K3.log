@@ -1,0 +1,9 @@
+K=3 M=200000 | sign pattern: SL_v1v1 max=-0.007(<=0) SL_v2v2 min=0.030(>=0) SR_WW min=0.310(>=0) SR_rr max=-0.268(<=0)
+   Stein identities: |SL + chiR0/2| = 4.3e-11  |SR + a chiL0/2| = 5.6e-11  (|SL|=0.42 |SR|=0.36)
+p= 40 (20 seeds): (V1-V0)/n = 0.10496 +- 0.01055 vs const 0.09566 | Gram dev s=0,.5,1: 0.270 0.241 0.224 | response dev: 0.011 0.012 0.013 | min block margin 0.300 (mu=0.30) | res 2e-15
+K=3 M=200000 | sign pattern: SL_v1v1 max=-0.007(<=0) SL_v2v2 min=0.030(>=0) SR_WW min=0.310(>=0) SR_rr max=-0.268(<=0)
+   Stein identities: |SL + chiR0/2| = 4.3e-11  |SR + a chiL0/2| = 5.6e-11  (|SL|=0.42 |SR|=0.36)
+p= 80 (10 seeds): (V1-V0)/n = 0.09840 +- 0.00743 vs const 0.09566 | Gram dev s=0,.5,1: 0.164 0.161 0.190 | response dev: 0.008 0.008 0.009 | min block margin 0.300 (mu=0.30) | res 3e-15
+K=3 M=200000 | sign pattern: SL_v1v1 max=-0.007(<=0) SL_v2v2 min=0.030(>=0) SR_WW min=0.310(>=0) SR_rr max=-0.268(<=0)
+   Stein identities: |SL + chiR0/2| = 4.3e-11  |SR + a chiL0/2| = 5.6e-11  (|SL|=0.42 |SR|=0.36)
+p=160 (6 seeds): (V1-V0)/n = 0.10617 +- 0.01124 vs const 0.09566 | Gram dev s=0,.5,1: 0.125 0.129 0.139 | response dev: 0.005 0.005 0.005 | min block margin 0.300 (mu=0.30) | res 3e-15

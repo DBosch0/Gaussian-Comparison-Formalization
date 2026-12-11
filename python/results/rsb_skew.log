@@ -1,0 +1,18 @@
+== sign of F'(t)/(beta n m/2) = E<Pi>_diff = E<Pi_sym> + E<Pi_skew>, orbit sets, f=c cos(theta+phi)
+c=    0 beta=1.0 m=0.5 t=0.0:  sym 0.1298  skew -0.0000  total +0.1298 +- 0.0037
+c=    0 beta=1.0 m=0.5 t=0.5:  sym 0.5558  skew +0.2123  total +0.7681 +- 0.0196
+c=    0 beta=1.0 m=0.5 t=1.0:  sym 2.8125  skew +0.8125  total +3.6249 +- 0.0083
+c=   20 beta=1.0 m=0.5 t=0.0:  sym 0.4704  skew -0.5730  total -0.1026 +- 0.0108
+c=   20 beta=1.0 m=0.5 t=0.5:  sym 0.7883  skew -0.4320  total +0.3563 +- 0.0221
+c=   20 beta=1.0 m=0.5 t=1.0:  sym 3.3163  skew -0.3923  total +2.9240 +- 0.0073
+c=   60 beta=2.0 m=0.5 t=0.0:  sym 0.1681  skew -0.3938  total -0.2257 +- 0.0062
+c=   60 beta=2.0 m=0.5 t=0.5:  sym 0.4214  skew -0.2372  total +0.1842 +- 0.0205
+c=   60 beta=2.0 m=0.5 t=1.0:  sym 3.7910  skew -0.1937  total +3.5973 +- 0.0074
+c=  200 beta=2.0 m=0.5 t=0.0:  sym 0.1501  skew -0.3828  total -0.2327 +- 0.0051
+c=  200 beta=2.0 m=0.5 t=0.5:  sym 0.4006  skew -0.2268  total +0.1738 +- 0.0196
+c=  200 beta=2.0 m=0.5 t=1.0:  sym 3.8121  skew -0.1879  total +3.6242 +- 0.0080
+== zero-temperature comparison E[V_orig - V_aux]
+c=    0: 7.8170 +- 0.1314
+c=   20: 2.9096 +- 0.1251
+c=   60: 3.2973 +- 0.1298
+c=  200: 3.3691 +- 0.1340

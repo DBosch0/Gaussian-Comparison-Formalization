@@ -1,0 +1,12 @@
+== exact identity  F'(t) = (beta n m/2) E<Pi>_diff   (finite differences, common random numbers)
+k=1 beta=0.5 m=0.5 t=0.3: E[F']=1.12520  E[RHS]=1.12909  diff=-0.00388+-0.03081 (0.1 sigma) | RHS = sym-part 1.12909 (>=0) + skew-part 0.00000
+k=1 beta=1.0 m=0.3 t=0.7: E[F']=1.46902  E[RHS]=1.49222  diff=-0.02320+-0.03919 (0.6 sigma) | RHS = sym-part 1.49222 (>=0) + skew-part 0.00000
+k=2 beta=0.5 m=0.5 t=0.3: E[F']=2.03036  E[RHS]=2.00073  diff=0.02963+-0.05859 (0.5 sigma) | RHS = sym-part 1.99947 (>=0) + skew-part 0.00126
+k=2 beta=1.0 m=0.3 t=0.7: E[F']=2.93440  E[RHS]=2.78088  diff=0.15352+-0.07581 (2.0 sigma) | RHS = sym-part 2.77724 (>=0) + skew-part 0.00364
+== one-sided comparison at zero temperature: E minmax(original) - E minmax(aux), random non-convex f, many saddles
+k=1 set 0: E V_orig=6.7528  E V_aux=0.7015  difference 6.0513 +- 0.0604  | min over pairs of Pi_sym -0.000, of Pi_skew 0.000
+k=1 set 1: E V_orig=6.7464  E V_aux=0.7673  difference 5.9790 +- 0.0605  | min over pairs of Pi_sym -0.000, of Pi_skew 0.000
+k=1 set 2: E V_orig=6.7678  E V_aux=0.7659  difference 6.0019 +- 0.0609  | min over pairs of Pi_sym -0.000, of Pi_skew 0.000
+k=2 set 0: E V_orig=10.0405  E V_aux=0.5736  difference 9.4668 +- 0.0904  | min over pairs of Pi_sym -0.000, of Pi_skew -0.313
+k=2 set 1: E V_orig=11.2498  E V_aux=0.2650  difference 10.9848 +- 0.1074  | min over pairs of Pi_sym -0.000, of Pi_skew -0.385
+k=2 set 2: E V_orig=17.2575  E V_aux=0.6574  difference 16.6001 +- 0.1694  | min over pairs of Pi_sym -0.000, of Pi_skew -0.703

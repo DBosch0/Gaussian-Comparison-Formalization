@@ -1,0 +1,23 @@
+int_0^1 (beta n m/2) E<Pi> dt, split into skew / sym parts (t ~ U(0,1)); N=2048 grid points per side, 300 samples
+--- single outer basin (W=1): prediction skew -> -2/c2 = -2, sym -> 0
+W=1 beta=1 m=0.5 n=  100: skew -2.008 +- 0.027   sym +0.0794 +- 0.0024
+W=1 beta=1 m=0.5 n=  400: skew -2.050 +- 0.018   sym +0.0190 +- 0.0004
+W=1 beta=1 m=0.5 n= 1600: skew -1.992 +- 0.007   sym +0.0044 +- 0.0000
+W=1 beta=1 m=0.5 n= 6400: skew -1.999 +- 0.003   sym +0.0011 +- 0.0000
+W=1 beta=4 m=0.5 n=  100: skew -2.077 +- 0.029   sym +0.0201 +- 0.0006
+W=1 beta=4 m=0.5 n=  400: skew -2.067 +- 0.018   sym +0.0048 +- 0.0001
+W=1 beta=4 m=0.5 n= 1600: skew -1.995 +- 0.007   sym +0.0011 +- 0.0000
+W=1 beta=4 m=0.5 n= 6400: skew -2.000 +- 0.003   sym +0.0003 +- 0.0000
+W=1 beta=4 m=0.25 n=  100: skew -2.059 +- 0.029   sym +0.0375 +- 0.0012
+W=1 beta=4 m=0.25 n=  400: skew -2.063 +- 0.018   sym +0.0089 +- 0.0002
+W=1 beta=4 m=0.25 n= 1600: skew -1.994 +- 0.007   sym +0.0020 +- 0.0000
+W=1 beta=4 m=0.25 n= 6400: skew -2.000 +- 0.003   sym +0.0005 +- 0.0000
+--- three tied wells (W=3): prediction skew,sym ~ sqrt(n) (normalised by n: ~ n^{-1/2}), beta- and m-independent
+W=3 beta=1 m=0.5 n=  100: skew -3.052 +- 0.304   sym +8.499 +- 0.910   | skew/sqrt(n) -0.305  (skew+sym)/n +0.0545
+W=3 beta=1 m=0.5 n=  400: skew -7.121 +- 1.036   sym +20.798 +- 3.158   | skew/sqrt(n) -0.356  (skew+sym)/n +0.0342
+W=3 beta=1 m=0.5 n= 1600: skew -9.770 +- 2.382   sym +28.055 +- 6.955   | skew/sqrt(n) -0.244  (skew+sym)/n +0.0114
+W=3 beta=1 m=0.5 n= 6400: skew -25.486 +- 8.375   sym +76.107 +- 25.219   | skew/sqrt(n) -0.319  (skew+sym)/n +0.0079
+W=3 beta=4 m=0.5 n=  100: skew -2.802 +- 0.620   sym +7.229 +- 1.707   | skew/sqrt(n) -0.280  (skew+sym)/n +0.0443
+W=3 beta=4 m=0.5 n=  400: skew -7.758 +- 2.141   sym +23.936 +- 6.933   | skew/sqrt(n) -0.388  (skew+sym)/n +0.0404
+W=3 beta=4 m=0.5 n= 1600: skew -5.957 +- 4.096   sym +16.496 +- 11.794   | skew/sqrt(n) -0.149  (skew+sym)/n +0.0066
+W=3 beta=4 m=0.5 n= 6400: skew -22.293 +- 10.470   sym +66.442 +- 31.494   | skew/sqrt(n) -0.279  (skew+sym)/n +0.0069

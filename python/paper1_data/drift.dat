@@ -1,0 +1,5 @@
+# drift test (common random numbers, 12 seeds, BEN K=3): relative drifts E[Gamma_1-Gamma_0], E[chi_1-chi_0]
+# Source: results/ben_drift_ridgeasben_K5.log (section A); ONS=1 correct Onsager, ONS=0.5 halved
+p gram_ok gram_ok_err chi_ok chi_ok_err gram_half gram_half_err chi_half chi_half_err
+40 0.0916 0.0480 0.0044 0.0017 0.4420 0.0744 0.2567 0.0017
+160 0.0446 0.0333 0.0020 0.0007 0.5246 0.0410 0.2591 0.0007
