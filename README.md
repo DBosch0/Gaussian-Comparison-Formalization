@@ -72,6 +72,7 @@ lean/
 ├── docs/
 │   ├── paper1.md              # Full theorem-by-theorem reference for Paper I
 │   └── paper2.md              # Full outline and reference for Paper II
+├── python/                    # Python scripts and outputs used for numerical simulations in the papers
 ├── lakefile.toml              # Lake build configuration
 ├── lean-toolchain             # Lean 4 version (v4.37.0-rc1)
 ├── FrozenCGMT.lean            # Root module importing every file in FrozenCGMT/
